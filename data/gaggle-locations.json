@@ -166,6 +166,16 @@
     "slug": "niagara"
   },
   {
+    "name": "Ottawa",
+    "region": "Ontario",
+    "country": "Canada",
+    "lat": 45.4215,
+    "lng": -75.6972,
+    "aka": "Ottawa Raging Grannies",
+    "slug": "ottawa",
+    "website": "https://ottawagrans.net/"
+  },
+  {
     "name": "Toronto",
     "region": "Ontario",
     "country": "Canada",
@@ -628,5 +638,14 @@
     "lng": -86.5861,
     "aka": "North Alabama Raging Grannies",
     "slug": "north-alabama"
+  },
+  {
+    "name": "Annapolis",
+    "region": "Maryland",
+    "country": "United States",
+    "lat": 38.9784,
+    "lng": -76.4922,
+    "aka": "Raging Grannies Annapolis",
+    "slug": "annapolis"
   }
 ]

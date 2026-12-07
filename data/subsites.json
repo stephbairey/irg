@@ -1,9 +1,21 @@
 [
   {
-    "id": 70,
-    "slug": "north-alabama",
-    "name": "North Alabama",
-    "url": "https://north-alabama.raginggrannies.org"
+    "id": 72,
+    "slug": "annapolis",
+    "name": "Annapolis",
+    "url": "https://annapolis.raginggrannies.org"
+  },
+  {
+    "id": 53,
+    "slug": "south-florida",
+    "name": "South Florida",
+    "url": "https://south-florida.raginggrannies.org"
+  },
+  {
+    "id": 52,
+    "slug": "sonoma",
+    "name": "Sonoma County",
+    "url": "https://sonoma.raginggrannies.org"
   },
   {
     "id": 51,
@@ -84,28 +96,28 @@
     "url": "https://metro-detroit.raginggrannies.org"
   },
   {
-    "id": 37,
-    "slug": "mendocino",
-    "name": "Mendocino",
-    "url": "https://mendocino.raginggrannies.org"
-  },
-  {
-    "id": 52,
-    "slug": "sonoma",
-    "name": "Sonoma County",
-    "url": "https://sonoma.raginggrannies.org"
-  },
-  {
-    "id": 53,
-    "slug": "south-florida",
-    "name": "South Florida",
-    "url": "https://south-florida.raginggrannies.org"
-  },
-  {
     "id": 54,
     "slug": "kentuckiana",
     "name": "Southern Indiana and Louisville",
     "url": "https://kentuckiana.raginggrannies.org"
+  },
+  {
+    "id": 55,
+    "slug": "spokane",
+    "name": "Spokane",
+    "url": "https://spokane.raginggrannies.org"
+  },
+  {
+    "id": 70,
+    "slug": "north-alabama",
+    "name": "North Alabama",
+    "url": "https://north-alabama.raginggrannies.org"
+  },
+  {
+    "id": 69,
+    "slug": "niagara",
+    "name": "Niagara",
+    "url": "https://niagara.raginggrannies.org"
   },
   {
     "id": 68,
@@ -186,10 +198,10 @@
     "url": "https://tompkins-county.raginggrannies.org"
   },
   {
-    "id": 55,
-    "slug": "spokane",
-    "name": "Spokane",
-    "url": "https://spokane.raginggrannies.org"
+    "id": 37,
+    "slug": "mendocino",
+    "name": "Mendocino",
+    "url": "https://mendocino.raginggrannies.org"
   },
   {
     "id": 36,
@@ -202,12 +214,6 @@
     "slug": "madison",
     "name": "Madison",
     "url": "https://madison.raginggrannies.org"
-  },
-  {
-    "id": 34,
-    "slug": "humboldt",
-    "name": "Humboldt County",
-    "url": "https://humboldt.raginggrannies.org"
   },
   {
     "id": 17,
@@ -312,6 +318,18 @@
     "url": "https://vancouver.raginggrannies.org"
   },
   {
+    "id": 20,
+    "slug": "winnipeg",
+    "name": "Winnipeg",
+    "url": "https://winnipeg.raginggrannies.org"
+  },
+  {
+    "id": 34,
+    "slug": "humboldt",
+    "name": "Humboldt County",
+    "url": "https://humboldt.raginggrannies.org"
+  },
+  {
     "id": 33,
     "slug": "grays-harbor",
     "name": "Gray's Harbor",
@@ -390,22 +408,10 @@
     "url": "https://wolfville.raginggrannies.org"
   },
   {
-    "id": 20,
-    "slug": "winnipeg",
-    "name": "Winnipeg",
-    "url": "https://winnipeg.raginggrannies.org"
-  },
-  {
     "id": 2,
     "slug": "portland",
     "name": "Portland",
     "url": "https://portland.raginggrannies.org"
-  },
-  {
-    "id": 69,
-    "slug": "niagara",
-    "name": "Niagara",
-    "url": "https://cms.raginggrannies.international/niagara"
   },
   {
     "id": 47,

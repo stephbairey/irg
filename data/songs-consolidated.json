@@ -1,5 +1,36 @@
 [
   {
+    "id": "wp-7709",
+    "source": "wp",
+    "original_wp_id": 7709,
+    "title": "When Donald’s Gone",
+    "slug": "when-donalds-gone",
+    "lyrics": "<p>We sing about when Donald’s gone,<br />\nWe hope and pray.<br />\nWe all will say when Donald’s gone,<br />\nHip, hip, hooray.<br />\nIf we could just send this moron<br />\nto Kazakhstan,<br />\nWe would know when Donald’s gone<br />\nWe’ll carry on.</p>\n<p>Since Donald’s an automaton<br />\nWith a toupee,<br />\nWe can’t let him go on and on,<br />\nDay after day,<br />\nWe must resist the Donald-pawns<br />\nFrom dusk ‘til dawn,<br />\nDon’t let them turn our country into Babylon.</p>\n<p>But what about the Donald-spawn?<br />\nThey’re so cliche.<br />\nWe’ve got to make sure all those cons<br />\nstay far away.<br />\nDemocracy’s a marathon<br />\nWe all work on.<br />\nAnd so beware of Donald’s spawn<br />\nWhen Donald’s gone.</p>\n",
+    "tune": "Avalon",
+    "songwriter": "Lisa Rogers",
+    "songwriters": [
+      "Lisa Rogers"
+    ],
+    "gaggle": "Austin",
+    "gaggles": [
+      "Austin"
+    ],
+    "issues": [
+      "Government & Power"
+    ],
+    "key_or_starting_note": "",
+    "youtube_link": "",
+    "youtube_link_2": "",
+    "date_written_or_updated": "",
+    "date_published": "2026-12-07",
+    "source_notes": "",
+    "feature_on_homepage": false,
+    "display_centrally": false,
+    "duplicate_of": null,
+    "needs_review": false,
+    "review_notes": ""
+  },
+  {
     "id": "wp-7703",
     "source": "wp",
     "original_wp_id": 7703,
@@ -873,8 +904,8 @@
     "id": "wp-7644",
     "source": "wp",
     "original_wp_id": 7644,
-    "title": "When Donald’s Gone",
-    "slug": "when-donalds-gone",
+    "title": "When Donald’s Gone 2",
+    "slug": "when-donalds-gone-2",
     "lyrics": "<p>We sing about the great day when Donald’s gone.<br />\nWe’ll hope and pray and shout hooray when Donald’s gone!<br />\nIf we could send that madman to Kazakhstan,<br />\nWe know without “his highness”, we’d carry on!</p>\n<p>But what about those lackeys of Donald’s spawn?<br />\nWe’ve got to keep our distance from all those cons!<br />\nDemocracy’s a marathon we all work on.<br />\nRestore it without Donald and his evil spawn!</p>\n",
     "tune": "The Riddle Song (I Gave My Love a Cherry)",
     "songwriter": "Emily Socolov and Lisa Rogers",
@@ -8881,7 +8912,7 @@
     "original_wp_id": 975,
     "title": "Shooting, Shooting, Shooting",
     "slug": "shooting-shooting-shooting",
-    "lyrics": "<p>I need to buy a present to give my little boy.<br />\nI’ll buy him a toy soldier ’cause that’s a real cute toy.<br />\nIt comes with a great uniform, and with a toy gun, too,<br />\nSo he can learn to shot and kill,<br />\n’Cause that’s the thing to do.</p>\n<p>Oh, shooting, shooting, shooting!<br />\nNow isn’t that such fun?<br />\nAnd when he gets much older<br />\nHe’ll shoot a real live gun.<br />\nOh parents, please consider<br />\nBefore you shop today.<br />\nAnd don’t buy guns or war toys!<br />\nThat’s not how kids should play.</p>\n<p>I need to buy a present to give my little girl.<br />\nI’ll buy her a toy soldier with a rifle she can twirl.<br />\nShe’ll learn to march in quarter time<br />\nand follow the commands,<br />\nSo she’ll be set to go to war with a rifle in her hands.</p>\n<p>Oh, shooting, shooting, shooting!<br />\nNow isn’t that such fun?<br />\nAnd when she gets much older<br />\nShe’ll shoot a real live gun.<br />\nOh parents, please consider<br />\nBefore you shop today.<br />\nAnd don’t buy guns or war toys!<br />\nThat’s not how kids should play.</p>\n",
+    "lyrics": "<p>I need to buy a present to give my little boy.<br />\nI’ll buy him a toy soldier ’cause that’s a real cute toy.<br />\nIt comes with a great uniform, and with a toy gun, too,<br />\nSo he can learn to shoot and kill,<br />\n’Cause that’s the thing to do.</p>\n<p>Oh, shooting, shooting, shooting!<br />\nNow isn’t that such fun?<br />\nAnd when he gets much older<br />\nHe’ll shoot a real live gun.<br />\nOh parents, please consider<br />\nBefore you shop today.<br />\nAnd don’t buy guns or war toys!<br />\nThat’s not how kids should play.</p>\n<p>I need to buy a present to give my little girl.<br />\nI’ll buy her a toy soldier with a rifle she can twirl.<br />\nShe’ll learn to march in quarter time<br />\nand follow the commands,<br />\nSo she’ll be set to go to war with a rifle in her hands.</p>\n<p>Oh, shooting, shooting, shooting!<br />\nNow isn’t that such fun?<br />\nAnd when she gets much older<br />\nShe’ll shoot a real live gun.<br />\nOh parents, please consider<br />\nBefore you shop today.<br />\nAnd don’t buy guns or war toys!<br />\nThat’s not how kids should play.</p>\n",
     "tune": "Dreidel Song",
     "songwriter": "Vicki Ryder",
     "songwriters": [
@@ -20811,14 +20842,15 @@
     "original_wp_id": 656,
     "title": "I’m Dreaming of a Kind Christmas",
     "slug": "im-dreaming-of-a-kind-christmas",
-    "lyrics": "<p>I’m dreaming of a kind Christmas<br />\nwhere refugees have human rights<br />\nwhere no one’s forsaken<br />\nand babes aren’t taken<br />\nfrom mama’s arms, by dark of night<br />\nI’m dreaming of a kind Christmas<br />\nwith concentration camps no more<br />\nThose who flee from terror and war<br />\nshall find loving welcome at our door</p>\n",
+    "lyrics": "<p>I’m dreaming of a kind Christmas<br />\nwhere refugees have human rights<br />\nwhere no one’s forsaken<br />\nand babes aren’t taken<br />\nfrom mama’s arms, by dark of night<br />\nI’m dreaming of a kind Christmas<br />\nwith concentration camps no more<br />\nThose who flee from terror and war<br />\nshall find loving welcome at our door</p>\n<p><strong>Blue Texas verses, added by the Austin Raging Grannies:</strong></p>\n<p>I’m dreaming of a Blue Texas,<br />\nJust like the one that we just won.<br />\nWhere our new lawmakers<br />\nWill not forsake us<br />\nAnd big change has just begun.</p>\n<p>I’m dreaming of a Blue Texas,<br />\nWhere women run the Lone Star State.<br />\nAnd they’re eager to legislate.<br />\nOn your mark, get set…oh we can’t wait!</p>\n",
     "tune": "I'm Dreaming of a White Christmas",
     "songwriter": "Marcy Matasick",
     "songwriters": [
       "Marcy Matasick"
     ],
-    "gaggle": "New Mexico",
+    "gaggle": "Austin, New Mexico",
     "gaggles": [
+      "Austin",
       "New Mexico"
     ],
     "issues": [
@@ -20830,7 +20862,7 @@
     "youtube_link_2": "",
     "date_written_or_updated": "2019-12-01T00:00:00+00:00",
     "date_published": "2020-11-28",
-    "source_notes": "",
+    "source_notes": "The Blue Texas verses were added by the Austin Raging Grannies in December 2026. Austin sings it in G.",
     "feature_on_homepage": false,
     "display_centrally": false,
     "duplicate_of": null,
