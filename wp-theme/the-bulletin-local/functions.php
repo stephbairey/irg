@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TBL_VERSION', '1.31.0' );
+define( 'TBL_VERSION', '1.32.0' );
 define( 'TBL_DIR', get_template_directory() );
 define( 'TBL_URI', get_template_directory_uri() );
 
@@ -196,6 +196,144 @@ function tbl_handle_contact_submit(): void {
 }
 add_action( 'wp_ajax_tbl_contact', 'tbl_handle_contact_submit' );
 add_action( 'wp_ajax_nopriv_tbl_contact', 'tbl_handle_contact_submit' );
+
+/**
+ * Join form (D091). A gaggle that already collects prospective members
+ * through a Google Form can have its Contact page show the same questions
+ * on the site. The answers are relayed server-side to that Google Form, so
+ * the gaggle's roster sheet fills in exactly as it always has and nothing
+ * on the Google side changes.
+ *
+ * Configured per subsite in the site option `tbl_join_form`:
+ *   [ 'action'  => 'https://docs.google.com/forms/d/e/<id>/formResponse',
+ *     'entries' => [ 'name' => 123, 'email' => 456, 'address' => ..., 'city' => ...,
+ *                    'zip' => ..., 'phone' => ..., 'invites' => ..., 'notes' => ... ] ]
+ * The entry numbers are the Google Form's question IDs. If a question is
+ * edited or replaced on the Google Form its ID can change; the relay then
+ * fails and the submission is emailed to the gaggle instead (see below).
+ *
+ * Returns null when the subsite has no (valid) join form configured.
+ */
+function tbl_join_form_fields(): array {
+	return [ 'name', 'email', 'address', 'city', 'zip', 'phone', 'invites', 'notes' ];
+}
+
+function tbl_join_form_config(): ?array {
+	$cfg = get_option( 'tbl_join_form', [] );
+	if ( ! is_array( $cfg ) || empty( $cfg['action'] ) || empty( $cfg['entries'] ) || ! is_array( $cfg['entries'] ) ) {
+		return null;
+	}
+	$action = (string) $cfg['action'];
+	if ( ! preg_match( '#^https://docs\.google\.com/forms/d/e/[A-Za-z0-9_-]+/formResponse$#', $action ) ) {
+		return null;
+	}
+	$entries = [];
+	foreach ( tbl_join_form_fields() as $field ) {
+		if ( empty( $cfg['entries'][ $field ] ) || ! ctype_digit( (string) $cfg['entries'][ $field ] ) ) {
+			return null;
+		}
+		$entries[ $field ] = (string) $cfg['entries'][ $field ];
+	}
+	return [ 'action' => $action, 'entries' => $entries ];
+}
+
+/**
+ * Join form handler. Same nonce, honeypot and Turnstile checks as the
+ * contact form. A prospective member is never lost: if Google does not
+ * accept the relay, the answers are emailed to the gaggle address and the
+ * visitor still sees a thank-you.
+ */
+function tbl_handle_join_submit(): void {
+	check_ajax_referer( 'tbl_contact', 'nonce' );
+
+	$thanks = 'Thank you! A Granny will be in touch.';
+	$config = tbl_join_form_config();
+	if ( ! $config ) {
+		wp_send_json_error( [ 'message' => 'This form is not available right now. Please use the contact form instead.' ], 400 );
+	}
+
+	$honeypot = isset( $_POST['hp'] ) ? (string) $_POST['hp'] : '';
+	if ( $honeypot !== '' ) {
+		wp_send_json_success( [ 'message' => $thanks ] );
+	}
+
+	$turnstile_sitekey = function_exists( 'irg_turnstile_sitekey' ) ? irg_turnstile_sitekey() : '';
+	if ( $turnstile_sitekey !== '' && function_exists( 'irg_verify_turnstile' ) ) {
+		$token    = isset( $_POST['cf-turnstile-response'] ) ? (string) wp_unslash( $_POST['cf-turnstile-response'] ) : '';
+		$verified = irg_verify_turnstile( $token );
+		if ( is_wp_error( $verified ) ) {
+			wp_send_json_error( [ 'message' => $verified->get_error_message() ], 400 );
+		}
+	}
+
+	$limits = [ 'name' => 200, 'email' => 200, 'address' => 500, 'city' => 200, 'zip' => 20, 'phone' => 50, 'invites' => 3, 'notes' => 4000 ];
+	$data   = [];
+	foreach ( $limits as $field => $max ) {
+		$raw = isset( $_POST[ $field ] ) ? wp_unslash( $_POST[ $field ] ) : '';
+		$raw = is_string( $raw ) ? $raw : '';
+		$val = in_array( $field, [ 'address', 'notes' ], true ) ? sanitize_textarea_field( $raw ) : sanitize_text_field( $raw );
+		if ( mb_strlen( $val ) > $max ) {
+			wp_send_json_error( [ 'message' => 'One of those answers is longer than we accept here.' ], 400 );
+		}
+		$data[ $field ] = $val;
+	}
+	$data['email'] = sanitize_email( $data['email'] );
+
+	foreach ( [ 'name', 'address', 'city', 'zip' ] as $required ) {
+		if ( $data[ $required ] === '' ) {
+			wp_send_json_error( [ 'message' => 'Please fill in your name, street address, city and zip code.' ], 400 );
+		}
+	}
+	if ( ! is_email( $data['email'] ) ) {
+		wp_send_json_error( [ 'message' => 'A valid email is required.' ], 400 );
+	}
+	if ( ! in_array( $data['invites'], [ 'Yes', 'No' ], true ) ) {
+		wp_send_json_error( [ 'message' => 'Please tell us whether you want invitations to our meetings.' ], 400 );
+	}
+
+	$body = [];
+	foreach ( $config['entries'] as $field => $entry_id ) {
+		$body[ 'entry.' . $entry_id ] = $data[ $field ];
+	}
+	$response = wp_remote_post( $config['action'], [
+		'timeout'     => 15,
+		'redirection' => 0,
+		'body'        => $body,
+	] );
+	$code = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+	if ( $code === 200 ) {
+		wp_send_json_success( [ 'message' => $thanks ] );
+	}
+
+	// Google did not take it (form changed, closed, or unreachable). Email
+	// the answers to the gaggle so the prospect is not lost.
+	$to      = tbl_gaggle_email();
+	$site    = wp_strip_all_tags( get_bloginfo( 'name' ) );
+	$subject = sprintf( '[%s] Join form: NOT added to the roster, please add by hand', $site );
+	$mail    = "Someone filled in the join form on the website, but it could not be added to the roster sheet automatically";
+	$mail   .= is_wp_error( $response ) ? ' (' . $response->get_error_message() . ").\n" : " (Google answered {$code}).\n";
+	$mail   .= "Please add them by hand, and tell the Web Granny so the form can be fixed.\n\n";
+	$mail   .= "Name:      {$data['name']}\n";
+	$mail   .= "Email:     {$data['email']}\n";
+	$mail   .= "Address:   {$data['address']}\n";
+	$mail   .= "City:      {$data['city']}\n";
+	$mail   .= "Zip:       {$data['zip']}\n";
+	$mail   .= "Phone:     {$data['phone']}\n";
+	$mail   .= "Meeting invitations: {$data['invites']}\n\n";
+	$mail   .= "Anything else:\n{$data['notes']}\n";
+	$headers = [
+		'Content-Type: text/plain; charset=UTF-8',
+		'Reply-To: ' . sprintf( '%s <%s>', $data['name'], $data['email'] ),
+	];
+	if ( wp_mail( $to, $subject, $mail, $headers ) ) {
+		wp_send_json_success( [ 'message' => $thanks ] );
+	}
+	wp_send_json_error( [
+		'message' => sprintf( 'Something went wrong. Please try again or email us directly at %s.', $to ),
+	], 500 );
+}
+add_action( 'wp_ajax_tbl_join', 'tbl_handle_join_submit' );
+add_action( 'wp_ajax_nopriv_tbl_join', 'tbl_handle_join_submit' );
 
 /**
  * On theme activation, run the default content seeder and flush rewrite
