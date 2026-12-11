@@ -19,6 +19,7 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from probe import KINDS, ProbeReport, probe
@@ -58,18 +59,35 @@ def _ffmpeg(args: list[str], timeout: int = 4 * 3600) -> str:
     return p.stderr
 
 
-def video_filter(r: ProbeReport) -> str:
+TURNS = {"left": "transpose=2", "right": "transpose=1"}  # quarter turns
+
+
+def turned(r: ProbeReport, turn: str) -> ProbeReport:
+    """The report as it reads after a manual quarter turn."""
+    if turn not in TURNS:
+        raise ValueError("turn must be 'left' or 'right'")
+    w, h = r.display_height, r.display_width
+    ratio = w / h
+    orientation = "square" if abs(ratio - 1) < 0.02 else "landscape" if ratio > 1 else "portrait"
+    return replace(r, display_width=w, display_height=h, orientation=orientation,
+                   is_16x9=abs(ratio - 16 / 9) < 0.01)
+
+
+def video_filter(r: ProbeReport, turn: str = "") -> str:
     """Build the video half of the filtergraph: [0:v:0] in, [v] out.
 
     ffmpeg applies the rotation flag itself (autorotate), so the chain sees
-    frames the right way up.
+    frames the way the file says is up. `turn` adds a manual quarter turn on
+    top, for footage shot sideways with the phone's rotation locked; `r` must
+    already be the turned() report.
     """
     fit = (
         f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease"
         ":force_divisible_by=2:flags=lanczos"
     )
     # Frame rate and size first: tone-mapping 4K60 at full size is slow.
-    chain = [f"fps={FPS}", f"scale={WIDTH}:{HEIGHT}:flags=lanczos" if r.is_16x9 else fit]
+    chain = [TURNS[turn]] if turn else []
+    chain += [f"fps={FPS}", f"scale={WIDTH}:{HEIGHT}:flags=lanczos" if r.is_16x9 else fit]
 
     if r.hdr in HDR_NPL:
         tin = "arib-std-b67" if r.hdr == "hlg" else "smpte2084"
@@ -132,20 +150,22 @@ def audio_filter(measured: dict | None) -> str:
 
 
 def normalize(src: str | Path, dst: str | Path, kind: str = "show_and_tell",
-              report: ProbeReport | None = None) -> dict:
+              report: ProbeReport | None = None, turn: str = "") -> dict:
     src, dst = str(src), str(dst)
     r = report or probe(src, kind)
+    if turn:
+        r = turned(r, turn)
 
     inputs = ["-i", src]
     if r.has_audio:
         measured = measure_loudness(src)
-        graph = video_filter(r) + ";" + audio_filter(measured)
+        graph = video_filter(r, turn) + ";" + audio_filter(measured)
         audio_map = ["-map", "[a]"]
     else:
         # No audio track: add silence so the file still joins and uploads.
         measured = None
         inputs += ["-f", "lavfi", "-i", f"anullsrc=r={AUDIO_RATE}:cl=stereo"]
-        graph = video_filter(r)
+        graph = video_filter(r, turn)
         audio_map = ["-map", "1:a:0", "-shortest"]
 
     _ffmpeg([
@@ -163,6 +183,7 @@ def normalize(src: str | Path, dst: str | Path, kind: str = "show_and_tell",
         "source": src,
         "output": dst,
         "layout": "fill" if r.is_16x9 else "blurred_backdrop",
+        "turned": turn or None,
         "tone_mapped": r.hdr if r.hdr in HDR_NPL else None,
         "frame_rate_fixed": r.variable_frame_rate or abs(r.avg_fps - FPS) > 0.01,
         "loudness_in": float(measured["input_i"]) if measured else None,

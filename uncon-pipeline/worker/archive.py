@@ -164,6 +164,25 @@ def find_original_by_hash(sha256: str, svc=None) -> str | None:
     return (meta.get("appProperties") or {}).get("unconSubmission")
 
 
+def fetch(submission_id: str, role: str, dest_dir: str | Path, svc=None) -> Path | None:
+    """Download one archived file of a submission (e.g. its original)."""
+    from googleapiclient.http import MediaIoBaseDownload
+
+    svc = svc or drive_service()
+    found = _find(svc, {"unconSubmission": submission_id, "unconRole": role})
+    if not found:
+        return None
+    dest = Path(dest_dir) / found["name"]
+    with dest.open("wb") as f:
+        dl = MediaIoBaseDownload(f, svc.files().get_media(fileId=found["id"]), chunksize=CHUNK)
+        done = False
+        while not done:
+            _, done = _retry(dl.next_chunk)
+    if _md5(dest) != found.get("md5Checksum"):
+        raise ArchiveError(f"{found['name']}: download does not match Drive's checksum")
+    return dest
+
+
 def archive(submission_id: str, kind: str, gaggle: str, title: str,
             files: dict[str, str | Path | None], svc=None, original_sha256: str = "") -> dict:
     """Upload the given files ({role: path}) for one submission."""

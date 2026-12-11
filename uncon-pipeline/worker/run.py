@@ -8,6 +8,8 @@ status sheet.
     python3 run.py --force ID      process a flagged submission anyway
     python3 run.py --retry ID      try a failed submission again
     python3 run.py --discard ID    delete a submission's files from R2
+    python3 run.py --turn ID left  re-make an archived video turned a quarter
+                                   turn (left or right) and replace the final
 
 What happens to a submission:
     processed ok   -> original, final.mp4, card and report archived to Drive,
@@ -48,7 +50,7 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 
 import status
-from archive import archive, drive_service, find_original_by_hash
+from archive import archive, drive_service, fetch, find_original_by_hash
 from process import process
 from templates import youtube_text
 
@@ -217,6 +219,44 @@ def handle(s3, sid: str, force: bool = False) -> str:
                   drive_folder=done["folder"], **common)
 
 
+def turn(sid: str, direction: str) -> str:
+    """Re-make a submission's final from its archived original, turned a
+    quarter turn. For footage shot sideways with the phone's rotation locked.
+    Works from Drive, so the upload no longer needs to be in R2."""
+    drive = drive_service()
+    work = WORK / sid
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    try:
+        old = fetch(sid, "report", work, drive)
+        original = fetch(sid, "original", work, drive)
+        if not old or not original:
+            raise RuntimeError("no archived original and report for this submission")
+        previous = json.loads(old.read_text())
+        meta = previous["submission"]
+        out = work / "out"
+        res = process(original, out, meta["kind"], meta.get("gaggle", ""), meta.get("title", ""),
+                      meta.get("tune", ""), force=True, who=meta.get("gaggle_display", ""),
+                      turn=direction)
+        if res["status"] != "processed":
+            raise RuntimeError(res.get("error", "processing failed"))
+        for key in ("submission", "original_sha256", "youtube"):
+            res[key] = previous.get(key)
+        res["source"] = previous.get("source", "")
+        res["probe"]["path"] = res["source"]
+        report = out / "report.json"
+        report.write_text(json.dumps(res, indent=2, ensure_ascii=False))
+        done = archive(sid, meta["kind"], meta.get("gaggle", ""), meta.get("title", ""),
+                       {"final": out / "final.mp4", "card": out / "card.png", "report": report},
+                       svc=drive)
+        status.update(sid, drive=drive, status="archived", error="",
+                      flags=f"turned {direction} by hand", drive_folder=done["folder"])
+        log(f"{sid}: turned {direction} and re-archived")
+        return "archived"
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def attempt(s3, sid: str, force: bool = False) -> str | None:
     """handle() with failure bookkeeping. None = skipped."""
     base = f"{PREFIX}{sid}/"
@@ -259,7 +299,13 @@ def main() -> int:
     g.add_argument("--force", metavar="ID")
     g.add_argument("--retry", metavar="ID")
     g.add_argument("--discard", metavar="ID")
+    g.add_argument("--turn", nargs=2, metavar=("ID", "left|right"))
     a = ap.parse_args()
+    if a.turn:
+        if a.turn[1] not in ("left", "right"):
+            ap.error("--turn needs left or right")
+        print(turn(*a.turn))
+        return 0
     s3 = r2()
 
     if a.list:
