@@ -4,7 +4,7 @@
 
 import {
   type Env, KINDS, MAX_FILE_SIZE, PART_SIZE, VIDEO_EXTENSIONS,
-  clean, fail, json, metaKey, newSubmissionId, putJson, readyKey, sameOrigin,
+  clean, fail, json, metaKey, newSubmissionId, putJson, sameOrigin,
   signUploadToken, timingSafeEqual, verifyTurnstile, videoKey,
 } from "./_lib";
 
@@ -25,7 +25,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   }
 
   // Honeypot: pretend it worked so a bot learns nothing.
-  if (clean(body.hp, 100)) return json({ ok: true, id: "u27-00000000-aaaaaaaaaa", mode: "link" });
+  if (clean(body.hp, 100)) return json({ ok: true, id: "u27-00000000-aaaaaaaaaa", mode: "none" });
 
   if (!timingSafeEqual(String(body.password ?? "").trim(), env.SUBMIT_PASSWORD.trim())) {
     return fail("That's not the right password. Refresh and try again.", 401);
@@ -62,8 +62,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   if (!fields.permission) return fail("We need your OK to post the video before you can send it.");
 
   const file = body.file && typeof body.file === "object" ? body.file : null;
-  const link = clean(body.link, 1000);
-  if (!file && !link) return fail("Add a video file, or paste a link to one.");
+  if (!file) return fail("Please choose your video file.");
 
   const id = newSubmissionId();
   const meta: Record<string, any> = {
@@ -73,21 +72,6 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     cover: null,
   };
 
-  if (!file) {
-    let url: URL;
-    try {
-      url = new URL(link);
-    } catch {
-      return fail("That link doesn't look right. It should start with https://");
-    }
-    if (url.protocol !== "https:") return fail("The link should start with https://");
-    meta.source = { mode: "link", link: url.toString() };
-    await putJson(env, metaKey(id), meta);
-    // Link submissions go straight to the worker, which flags them for a human.
-    await putJson(env, readyKey(id), { ...meta, ready: new Date().toISOString() });
-    return json({ ok: true, id, mode: "link" });
-  }
-
   const name = clean(file.name, 255);
   const size = Number(file.size);
   const ext = (name.split(".").pop() ?? "").toLowerCase();
@@ -96,7 +80,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   }
   if (!Number.isInteger(size) || size <= 0) return fail("That file looks empty.");
   if (size > MAX_FILE_SIZE) {
-    return fail("That file is over 3 GB. Paste a link to it instead and we'll fetch it.");
+    return fail("That file is over 3 GB, which is more than we can take. Email the Web Granny and we'll sort it out.");
   }
 
   const upload = await env.UNCON_BUCKET.createMultipartUpload(videoKey(id), {

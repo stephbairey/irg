@@ -61,15 +61,13 @@ check("missing permission refused", s == 400, f"{s} {d}")
 s, d = call("POST", "/api/uncon/start", form(file={"name": "notes.exe", "size": 10, "type": ""}))
 check("non-video extension refused", s == 400, f"{s} {d}")
 s, d = call("POST", "/api/uncon/start", form())
-check("no file and no link refused", s == 400, f"{s} {d}")
+check("no file refused", s == 400, f"{s} {d}")
 s, d = call("POST", "/api/uncon/start", form(hp="i am a bot", file=fileinfo))
 check("honeypot gets a fake ok and no upload", s == 200 and "uploadId" not in d, f"{s} {d}")
 
-# --- link submission ---
+# --- a link is no longer a way in ---
 s, d = call("POST", "/api/uncon/start", form(link="https://drive.google.com/file/d/abc/view"))
-check("link submission accepted", s == 200 and d.get("mode") == "link", f"{s} {d}")
-s, d = call("POST", "/api/uncon/start", form(link="http://insecure.example/video.mp4"))
-check("non-https link refused", s == 400, f"{s} {d}")
+check("link without a file refused", s == 400, f"{s} {d}")
 
 # --- file submission ---
 s, start = call("POST", "/api/uncon/start", form(file=fileinfo))

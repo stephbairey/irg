@@ -146,12 +146,6 @@ if (existsSync(DATA)) {
               <span class="uv-hint" id="uv-file-info">Pick the video from your phone or computer. Big files are fine; they go up in small pieces.</span>
             </div>
 
-            <label class="uv-field">
-              <span class="uv-label">Or a link to it</span>
-              <input type="url" name="link" maxlength="1000" placeholder="https://" autocomplete="off" />
-              <span class="uv-hint"><span class="uv-optional">Optional:</span> If the video already lives on Google Drive, Dropbox or the like, paste the sharing link here instead.</span>
-            </label>
-
             <div class="uv-field">
               <label class="uv-label" for="uv-cover">Cover picture</label>
               <input id="uv-cover" type="file" name="cover" accept="image/jpeg,image/png,image/webp,image/heic" />
@@ -405,7 +399,6 @@ if (existsSync(DATA)) {
         if (!password) return setStatus("Session expired. Refresh and re-enter the password.", "error");
 
         const file = fileInput.files?.[0] || null;
-        const link = field("link").value.trim();
         const other = gaggleSelect.value === "__other__";
         const gaggle = other ? field("gaggle_other").value.trim() : gaggleSelect.value;
         const display = other ? gaggle : gaggleSelect.selectedOptions[0]?.dataset.display || "";
@@ -415,9 +408,9 @@ if (existsSync(DATA)) {
         }
         if (!gaggle) return setStatus("Please choose your gaggle.", "error");
         if (!field("title").value.trim()) return setStatus("Please give us a title for the title card.", "error");
-        if (!file && !link) return setStatus("Add your video, or paste a link to it.", "error");
-        if (file && file.size > MAX_SIZE) {
-          return setStatus("That file is over 3 GB. Paste a link to it instead.", "error");
+        if (!file) return setStatus("Please choose your video file.", "error");
+        if (file.size > MAX_SIZE) {
+          return setStatus("That file is over 3 GB, which is more than we can take. Email the Web Granny and we'll sort it out.", "error");
         }
         if (!field("permission").checked) {
           return setStatus("Please tick the box to say we may show and post the video.", "error");
@@ -427,7 +420,7 @@ if (existsSync(DATA)) {
 
         uploading = true;
         submitBtn.disabled = true;
-        setStatus(file ? "Sending…" : "Sending your details…", "sending");
+        setStatus("Sending…", "sending");
 
         try {
           const start = await api("/api/uncon/start", {
@@ -450,15 +443,12 @@ if (existsSync(DATA)) {
               description: field("description").value,
               notes: field("notes").value,
               permission: field("permission").checked,
-              link: file ? "" : link,
-              file: file ? { name: file.name, size: file.size, type: file.type } : null,
+              file: { name: file.name, size: file.size, type: file.type },
             }),
           });
 
-          if (file && start.mode === "file") {
-            progress.classList.remove("hidden");
-            await uploadFile(file, start);
-          }
+          progress.classList.remove("hidden");
+          await uploadFile(file, start);
 
           $("#uv-ref")!.textContent = start.id;
           formSection.classList.add("hidden");
@@ -477,7 +467,7 @@ if (existsSync(DATA)) {
       $("#uv-another")?.addEventListener("click", (e) => {
         e.preventDefault();
         // Keep name, email and gaggle; clear what belongs to the last video.
-        for (const n of ["title", "tune", "songwriters", "lyrics", "description", "link", "notes"]) field(n).value = "";
+        for (const n of ["title", "tune", "songwriters", "lyrics", "description", "notes"]) field(n).value = "";
         fileInput.value = "";
         (field("cover") as HTMLInputElement).value = "";
         field("permission").checked = false;
