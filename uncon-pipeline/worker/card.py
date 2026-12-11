@@ -85,9 +85,13 @@ def _tidy(text: str) -> str:
     return " ".join(text.split()).replace("'", "\u2019")
 
 
-def card_text(kind: str, gaggle: str, title: str, tune: str = "") -> dict:
-    """Per-kind wording: eyebrow, headline, body line, small line."""
-    who = _tidy(gaggle_display_name(gaggle))
+def card_text(kind: str, gaggle: str, title: str, tune: str = "", who: str = "") -> dict:
+    """Per-kind wording: eyebrow, headline, body line, small line.
+
+    `who` is the gaggle's full display name from the directory, used as is;
+    without it the name is built from `gaggle`.
+    """
+    who = _tidy(who or gaggle_display_name(gaggle))
     title = _tidy(title)
     tune = _tidy(tune)
     if kind == "show_and_tell":
@@ -170,11 +174,11 @@ def _logo(height: int, tint: str | None) -> Image.Image:
     return logo
 
 
-def render_card(kind: str, gaggle: str, title: str, tune: str = "") -> Image.Image:
+def render_card(kind: str, gaggle: str, title: str, tune: str = "", who: str = "") -> Image.Image:
     if kind not in KINDS:
         raise ValueError(f"unknown kind {kind!r}")
     theme = DARK if kind == "memorial" else LIGHT
-    text = card_text(kind, gaggle, title, tune)
+    text = card_text(kind, gaggle, title, tune, who)
 
     img = Image.new("RGB", (WIDTH, HEIGHT), theme.bg)
     d = ImageDraw.Draw(img)

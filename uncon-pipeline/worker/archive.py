@@ -45,7 +45,7 @@ FOLDER_MIME = "application/vnd.google-apps.folder"
 CHUNK = 16 * 1024 * 1024
 RETRIES = 6
 RETRY_STATUS = {408, 429, 500, 502, 503, 504}
-ROLES = ("original", "final", "card", "report")
+ROLES = ("original", "final", "card", "report", "cover")
 
 
 class ArchiveError(RuntimeError):
@@ -154,8 +154,18 @@ def _safe(text: str, limit: int = 60) -> str:
     return " ".join(text.split())[:limit].strip()
 
 
+def find_original_by_hash(sha256: str, svc=None) -> str | None:
+    """Submission id that already archived an identical original, if any."""
+    found = _find(svc or drive_service(), {"unconRole": "original", "unconSha": sha256})
+    if not found:
+        return None
+    meta = _retry(lambda: (svc or drive_service()).files().get(
+        fileId=found["id"], fields="appProperties").execute())
+    return (meta.get("appProperties") or {}).get("unconSubmission")
+
+
 def archive(submission_id: str, kind: str, gaggle: str, title: str,
-            files: dict[str, str | Path | None], svc=None) -> dict:
+            files: dict[str, str | Path | None], svc=None, original_sha256: str = "") -> dict:
     """Upload the given files ({role: path}) for one submission."""
     if kind not in KINDS:
         raise ValueError(f"unknown kind {kind!r}")
@@ -180,10 +190,14 @@ def archive(submission_id: str, kind: str, gaggle: str, title: str,
         path = Path(path)
         if not path.is_file():
             raise ArchiveError(f"{role}: {path} does not exist")
-        name = f"original{path.suffix.lower()}" if role == "original" else {
-            "final": "final.mp4", "card": "card.png", "report": "report.json"}[role]
-        out["files"][role] = _upload(
-            svc, path, name, {"unconSubmission": submission_id, "unconRole": role}, sub_dir)
+        if role in ("original", "cover"):
+            name = f"{role}{path.suffix.lower()}"
+        else:
+            name = {"final": "final.mp4", "card": "card.png", "report": "report.json"}[role]
+        props = {"unconSubmission": submission_id, "unconRole": role}
+        if role == "original" and original_sha256:
+            props["unconSha"] = original_sha256  # lets a resubmission be spotted
+        out["files"][role] = _upload(svc, path, name, props, sub_dir)
     return out
 
 
