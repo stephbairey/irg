@@ -1,5 +1,36 @@
 [
   {
+    "id": "wp-7928",
+    "source": "wp",
+    "original_wp_id": 7928,
+    "title": "Bye Bye Hatred",
+    "slug": "bye-bye-hatred-2",
+    "lyrics": "<p>Gender freedom must prevail<br />\nfor us all, without fail<br />\nBye-bye hatred!</p>\n<p>Gender can be changeable<br />\nStill we’re all loveable<br />\nBye-bye hatred!</p>\n<p>We respect all styles and variations<br />\nIn this world there’s room for all creation</p>\n<p>Haters gonna spread the hate<br />\nBut we won&#8217;t take the bait<br />\nHatred, bye bye!</p>\n<p>Straight or gay or trans or bi,<br />\nno one shall question why<br />\nBye-bye hatred!</p>\n<p>Who we are on the inside<br />\nEach of us shall decide<br />\nBye-bye hatred!</p>\n<p>We reject the hate and denigration<br />\nWe believe in love and celebration</p>\n<p>Marching for equality,<br />\nliberty, dignity<br />\nHatred, bye bye!</p>\n",
+    "tune": "Bye Bye Blackbird",
+    "songwriter": "Marcy Matasick",
+    "songwriters": [
+      "Marcy Matasick"
+    ],
+    "gaggle": "Santa Fe",
+    "gaggles": [
+      "Santa Fe"
+    ],
+    "issues": [
+      "Gender Issues"
+    ],
+    "key_or_starting_note": "https://www.youtube.com/watch?v=eHkoIrElts0&amp;list=RDeHkoIrElts0&amp;start_radio=1",
+    "youtube_link": "",
+    "youtube_link_2": "",
+    "date_written_or_updated": "2026-12-10T00:00:00+00:00",
+    "date_published": "2026-12-10",
+    "source_notes": "",
+    "feature_on_homepage": false,
+    "display_centrally": false,
+    "duplicate_of": null,
+    "needs_review": false,
+    "review_notes": ""
+  },
+  {
     "id": "wp-7892",
     "source": "wp",
     "original_wp_id": 7892,
@@ -3332,7 +3363,7 @@
     "original_wp_id": 7712,
     "title": "Have Yourself a Real Progressive Christmas",
     "slug": "celebrate-the-peace-justice-season",
-    "lyrics": "<p>Have yourself a real progressive Christmas<br />\nSet your heart a-glow<br />\nLet the love and kindness from within you flow</p>\n<p>Have yourself a real progressive Christmas<br />\nGive your time away<br />\nPick your favorite cause and lend a hand today</p>\n<p>Lift us up, and we all will rise<br />\nLet’s improve all lives, all ways<br />\nKeep on striving for equal rights<br />\nand for ever brighter days</p>\n<p>Every race, religion, age and gender<br />\nfor them all we’ll fight<br />\nDon’t give up ‘til everyone is treated right<br />\nChristmas time, and all year long let’s light the night!</p>\n",
+    "lyrics": "<p>Have yourself a real progressive Christmas</p>\n<p>Set your heart a-glow</p>\n<p>Let the love and kindness from within you flow</p>\n<p>Have yourself a real progressive Christmas</p>\n<p>Give your time away</p>\n<p>Pick your favorite cause and lend a hand today</p>\n<p>Lift us up, and we all will rise</p>\n<p>Let’s improve all lives, all ways</p>\n<p>Keep on striving for equal rights</p>\n<p>and for ever brighter days</p>\n<p>Every race, religion, age and gender</p>\n<p>for them all we’ll fight</p>\n<p>Don’t give up ‘til everyone is treated right</p>\n<p>Christmas time, and all year long let’s light the night!</p>\n",
     "tune": "Have Yourself a Merry Little Christmas",
     "songwriter": "Marcy Matasick",
     "songwriters": [
@@ -21984,7 +22015,7 @@
     "original_wp_id": 727,
     "title": "Angry People",
     "slug": "angry-people",
-    "lyrics": "<p>This is for all the angry people</p>\n<p>seeing democracy done-in</p>\n<p>Don’t give up, we got to march in the streets together</p>\n<p>keep on fighting ’til we win</p>\n<p>This is for all the worried people</p>\n<p>watching the news and feeling stunned</p>\n<p>Don’t give up until we’ve taken our country back</p>\n<p>with equal rights for everyone</p>\n<p>\tWe The People shout:</p>\n<p>\tThrow those fascists out!</p>\n<p>\tWatch our movement grow every day</p>\n<p>This is for all the migrant people</p>\n<p>living in fear from day to day</p>\n<p>Don’t give up, because you have the support of many</p>\n<p>and you are cared about today</p>\n<p>\tWe The People shout:</p>\n<p>\tThrow those fascists out!</p>\n<p>\tWatch our movement grow every day</p>\n<p>This is for all the angry people</p>\n<p>hating the tyranny we’re in</p>\n<p>Don’t give up until we’ve taken our country back</p>\n<p>Don’t give up until we’ve taken our country back</p>\n<p>keep on fighting ’til we win</p>\n",
+    "lyrics": "<p>This is for all the angry people</p>\n<p>seeing democracy done-in</p>\n<p>Don’t give up, we got to march in the streets together</p>\n<p>keep on fighting ’til we win</p>\n<p>This is for all the worried people</p>\n<p>watching the news and feeling stunned</p>\n<p>Don’t give up until we’ve taken our country back</p>\n<p>with equal rights for everyone</p>\n<p>We The People shout:</p>\n<p>Throw those fascists out!</p>\n<p>Watch our movement grow every day</p>\n<p>This is for all the migrant people</p>\n<p>living in fear from day to day</p>\n<p>Don’t give up, because you have the support of many</p>\n<p>and you are cared about today</p>\n<p>We The People shout:</p>\n<p>Throw those fascists out!</p>\n<p>Watch our movement grow every day</p>\n<p>This is for all the angry people</p>\n<p>hating the tyranny we’re in</p>\n<p>Don’t give up until we’ve taken our country back</p>\n<p>Don’t give up until we’ve taken our country back</p>\n<p>keep on fighting ’til we win</p>\n",
     "tune": "Lonely People",
     "songwriter": "Marcy Matasick",
     "songwriters": [
@@ -22205,7 +22236,7 @@
     "original_wp_id": 720,
     "title": "Do Lord",
     "slug": "do-lord",
-    "lyrics": "<p>Do Lord, oh do Lord, oh do remember me<br />I fell on some hard times, that I could not foresee<br />I have lost my home and now I’m living on the street<br />Do remember me<br />\nWhen I cannot find a meal, do remember me<br />When the cops destroy my camp, forcing me to flee<br />When there’s no place left to go, do remember me<br />Do remember me<br />\nDo Lord, tell the city to curb Airbnb’s<br />Make more long-term rentals to meet the local needs<br />We could use some rent control, or how about rent freeze?<br />Do remember me<br />\nDo Lord, oh do Lord, oh do remember me<br />When I see no hope in this perverse economy<br />Trillions go to making bombs, but millions go hungry<br />Do remember me<br />\nDo Lord, tell Congress to tax the well-to-do<br />Tell them tax the profits of corporations, too<br />Tell them build a safety net, so folks like me aren’t screwed<br />Do remember me<br />\nI’ve got a home in glory land – but I can’t wait that long<br />I need a home in this here land, a place where I belong<br />Life shouldn’t have to be this hard – the system is all wrong<br />Do remember me!<br />\nREVISED VERSION FOR SANTA FE CITY COUNCIL DEMANDING THEY RAISE THE THRESHOLD TO ACTIVATE CODE BLUE FOR THE UNHOUSED FROM 15 DEGRESS TO 32 DEGREES:<br />\nDo Lord, oh do Lord, oh do remember me<br />\nI fell on some hard times that I could not foresee<br />\nI have lost my home and now I&#8217;m living on the street<br />\nLord, don’t let me freeze!</p>\n<p>When the cold surrounds me and seeps into my bones<br />\nmakes me feel afraid to face the night alone<br />\nNo one gives a damn if I make it until dawn<br />\nLord, don’t let me freeze!<br />\nDo Lord send a rescue when it’s 32<br />\nDon’t wait ’til it’s 15 to activate Code Blue<br />\nI’m a human being, a person just like you<br />\nJesus was homeless, too!</p>\n<p>Councilors, get on it!  You’ve waited far too long!<br />\nLetting neighbors freeze to death is a moral wrong<br />\nYou have let this crisis keep dragging on and on<br />\nTime to right this wrong!</p>\n",
+    "lyrics": "<p>Do Lord, oh do Lord, oh do remember me<br />\nI fell on some hard times, that I could not foresee<br />\nI have lost my home and now I’m living on the street<br />\nDo remember me</p>\n<p>When I cannot find a meal, do remember me<br />\nWhen the cops destroy my camp, forcing me to flee<br />\nWhen there’s no place left to go, do remember me<br />\nDo remember me</p>\n<p>Do Lord, tell the city to curb Airbnb’s<br />\nMake more long-term rentals to meet the local needs<br />\nWe could use some rent control, or how about rent freeze?<br />\nDo remember me</p>\n<p>Do Lord, oh do Lord, oh do remember me<br />\nWhen I see no hope in this perverse economy<br />\nTrillions go to making bombs, but millions go hungry<br />\nDo remember me</p>\n<p>Do Lord, tell Congress to tax the well-to-do<br />\nTell them tax the profits of corporations, too<br />\nTell them build a safety net, so folks like me aren’t screwed<br />\nDo remember me</p>\n<p>I’ve got a home in glory land – but I can’t wait that long<br />\nI need a home in this here land, a place where I belong<br />\nLife shouldn’t have to be this hard – the system is all wrong<br />\nDo remember me!</p>\n<p>REVISED VERSION FOR SANTA FE CITY COUNCIL DEMANDING THEY RAISE THE THRESHOLD TO ACTIVATE CODE BLUE FOR THE UNHOUSED FROM 15 DEGRESS TO 32 DEGREES:</p>\n<p>Do Lord, oh do Lord, oh do remember me</p>\n<p>I fell on some hard times that I could not foresee</p>\n<p>I have lost my home and now I&#8217;m living on the street</p>\n<p>Lord, don’t let me freeze!</p>\n<p>When the cold surrounds me and seeps into my bones</p>\n<p>makes me feel afraid to face the night alone</p>\n<p>No one gives a damn if I make it until dawn</p>\n<p>Lord, don’t let me freeze!</p>\n<p>Do Lord send a rescue when it’s 32</p>\n<p>Don’t wait ’til it’s 15 to activate Code Blue</p>\n<p>I’m a human being, a person just like you</p>\n<p>Jesus was homeless, too!</p>\n<p>Councilors, get on it! You’ve waited far too long!</p>\n<p>Letting neighbors freeze to death is a moral wrong</p>\n<p>You have let this crisis keep dragging on and on</p>\n<p>Time to right this wrong!</p>\n",
     "tune": "Do Lord",
     "songwriter": "Marcy Matasick",
     "songwriters": [
