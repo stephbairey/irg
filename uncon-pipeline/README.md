@@ -17,7 +17,7 @@ The video never passes through WordPress. A finished upload leaves
 
 - R2 bucket binding `UNCON_BUCKET`
 - Secrets `SUBMIT_PASSWORD` and `TURNSTILE_SECRET` (already set for the site)
-- Secret `UNCON_UPLOAD_SECRET`: any long random string
+- Optional secret `UNCON_UPLOAD_SECRET`: signs upload tokens. Without it the key is derived from the two secrets above.
 
 ## Local testing
 

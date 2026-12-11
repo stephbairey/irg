@@ -10,7 +10,7 @@ import {
 
 export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
   // Names only, never values: tells the Web Granny which setting is absent.
-  const missing = (["UNCON_BUCKET", "SUBMIT_PASSWORD", "TURNSTILE_SECRET", "UNCON_UPLOAD_SECRET"] as const)
+  const missing = (["UNCON_BUCKET", "SUBMIT_PASSWORD", "TURNSTILE_SECRET"] as const)
     .filter((name) => !env[name]);
   if (missing.length) {
     return json({ ok: false, message: "The upload form is not set up yet.", missing }, 503);

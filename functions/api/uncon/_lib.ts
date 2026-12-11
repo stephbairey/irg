@@ -12,7 +12,16 @@ export interface Env {
   UNCON_BUCKET: R2BucketLike;
   SUBMIT_PASSWORD: string; // same gaggle password as /submit/
   TURNSTILE_SECRET: string;
-  UNCON_UPLOAD_SECRET: string; // random string, signs upload tokens
+  UNCON_UPLOAD_SECRET?: string; // optional: signs upload tokens (see signingKey)
+}
+
+/**
+ * Key that signs upload tokens. Uses UNCON_UPLOAD_SECRET when it is set;
+ * otherwise falls back to the two server-only secrets the site already has,
+ * so the intake needs no extra setting to work.
+ */
+export function signingKey(env: Env): string {
+  return env.UNCON_UPLOAD_SECRET || `uncon-upload:${env.TURNSTILE_SECRET}:${env.SUBMIT_PASSWORD}`;
 }
 
 // Minimal shapes of the R2 binding, so this compiles without workers-types.
@@ -94,17 +103,17 @@ async function hmacHex(secret: string, message: string): Promise<string> {
 /** Token that lets one browser keep uploading parts for one submission. */
 export async function signUploadToken(env: Env, id: string, uploadId: string): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS;
-  return `${exp}.${await hmacHex(env.UNCON_UPLOAD_SECRET, `${id}.${uploadId}.${exp}`)}`;
+  return `${exp}.${await hmacHex(signingKey(env), `${id}.${uploadId}.${exp}`)}`;
 }
 
 export async function checkUploadToken(
   env: Env, id: string, uploadId: string, token: string,
 ): Promise<boolean> {
-  if (!env.UNCON_UPLOAD_SECRET || !ID_PATTERN.test(id)) return false;
+  if (!env.TURNSTILE_SECRET || !env.SUBMIT_PASSWORD || !ID_PATTERN.test(id)) return false;
   const [expText, sig] = (token || "").split(".");
   const exp = Number(expText);
   if (!sig || !Number.isFinite(exp) || exp < Date.now() / 1000) return false;
-  return timingSafeEqual(sig, await hmacHex(env.UNCON_UPLOAD_SECRET, `${id}.${uploadId}.${exp}`));
+  return timingSafeEqual(sig, await hmacHex(signingKey(env), `${id}.${uploadId}.${exp}`));
 }
 
 export async function verifyTurnstile(env: Env, token: string, request: Request): Promise<boolean> {
