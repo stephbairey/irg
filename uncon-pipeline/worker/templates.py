@@ -8,7 +8,7 @@ Never includes the submitter's name or email.
 
 from __future__ import annotations
 
-from card import EVENT, KIND_LABEL, gaggle_display_name
+from card import EVENT, KIND_LABEL, fix_case, gaggle_display_name
 
 SITE = "https://raginggrannies.org"
 EVENT_LINE = "Shared at the International Raging Grannies UnCon, June 2027."
@@ -32,9 +32,9 @@ def youtube_text(meta: dict) -> dict:
     """meta: the submission fields (kind, gaggle, gaggle_display, title, ...)."""
     kind = meta["kind"]
     who = _clean(meta.get("gaggle_display") or gaggle_display_name(meta.get("gaggle", "")))
-    title = _clean(meta.get("title", ""))
-    tune = _clean(meta.get("tune", ""))
-    writers = _clean(meta.get("songwriters", ""))
+    title = fix_case(_clean(meta.get("title", "")))
+    tune = fix_case(_clean(meta.get("tune", "")))
+    writers = fix_case(_clean(meta.get("songwriters", "")))
     blurb = "\n".join(_clean(line) for line in (meta.get("description") or "").split("\n")).strip()
     suffix = f"({EVENT} {KIND_LABEL[kind]})"
 
