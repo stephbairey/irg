@@ -1,0 +1,19 @@
+# UnCon video worker.
+#
+# Put three files in ./secrets (never commit them):
+#   r2.txt              access key id, secret, S3 endpoint (one per line)
+#   google-client.json  the OAuth client downloaded from Google Cloud
+#   google-token.json   written by google_auth.py after signing in as webgranny
+# The folder must be writable by uid 1000: the worker refreshes the token file.
+services:
+  uncon-worker:
+    build: .
+    restart: unless-stopped
+    environment:
+      UNCON_POLL_SECONDS: "120"
+      # UNCON_DRIVE_ROOT: "IRG UnCon 2027 Videos (TEST)"   # uncomment while testing
+    volumes:
+      - ./secrets:/secrets
+      - uncon-work:/work
+volumes:
+  uncon-work:

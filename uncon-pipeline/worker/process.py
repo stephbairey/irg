@@ -27,7 +27,7 @@ from normalize import normalize
 from probe import KINDS, ProbeError, probe
 
 
-def process(src, out_dir, kind, gaggle, title, tune="", force=False) -> dict:
+def process(src, out_dir, kind, gaggle, title, tune="", force=False, who="") -> dict:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     result: dict = {"source": str(src), "kind": kind, "status": "received"}
@@ -47,7 +47,7 @@ def process(src, out_dir, kind, gaggle, title, tune="", force=False) -> dict:
             return save()
 
         result["normalize"] = normalize(src, out / "normalized.mp4", kind, r)
-        render_card(kind, gaggle, title, tune).save(out / "card.png")
+        render_card(kind, gaggle, title, tune, who).save(out / "card.png")
         card_clip(out / "card.png", out / "card.mp4")
         result["join"] = join(out / "card.mp4", out / "normalized.mp4", out / "final.mp4")
         result["final"] = str(out / "final.mp4")
