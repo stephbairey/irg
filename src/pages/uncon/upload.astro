@@ -1,0 +1,533 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import crypto from "node:crypto";
+import { readFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
+
+// Same gaggle password as /submit/. The browser only gets the SHA-256 digest
+// for a friendly gate; /api/uncon/start checks the real password.
+const PW = (process.env.SUBMIT_PASSWORD ?? "").trim();
+const PW_HASH = PW ? crypto.createHash("sha256").update(PW).digest("hex") : "";
+const TURNSTILE_SITEKEY = import.meta.env.PUBLIC_TURNSTILE_SITEKEY ?? "";
+const formAvailable = !!PW_HASH && !!TURNSTILE_SITEKEY;
+
+// Gaggle directory: name for the dropdown, aka for the title card.
+interface Gaggle { name: string; aka?: string; status?: string }
+const DATA = resolve(process.cwd(), "data/gaggle-locations.json");
+let gaggles: Gaggle[] = [];
+if (existsSync(DATA)) {
+  try {
+    const raw = JSON.parse(readFileSync(DATA, "utf8"));
+    if (Array.isArray(raw)) {
+      gaggles = (raw as Gaggle[])
+        .filter((g) => g && typeof g.name === "string" && g.status !== "historical")
+        .sort((a, b) => a.name.localeCompare(b.name));
+    }
+  } catch {
+    gaggles = [];
+  }
+}
+---
+
+<BaseLayout title="Send an UnCon Video" description="Send your gaggle's video for the 2027 Raging Grannies UnConvention." noindex>
+  <article class="max-w-[1400px] mx-auto px-5 md:px-8 pt-10 md:pt-12 pb-20" data-pagefind-ignore>
+    <header class="text-center pb-8 md:pb-10 border-b border-muted mb-10 md:mb-12">
+      <div class="kicker text-red mb-4">UnCon 2027</div>
+      <h1 class="font-display text-ink leading-[.95] mb-5 tracking-tight" style="font-size:clamp(36px,7.5vw,96px)">
+        Send Us Your Video
+      </h1>
+      <p class="text-[17px] md:text-[19px] text-text-soft max-w-[760px] mx-auto leading-snug">
+        Show and Tell songs, memorials, speakers and workshops for the UnConvention. Straight off your phone is just fine.
+      </p>
+    </header>
+
+    {!formAvailable ? (
+      <div class="max-w-[760px] mx-auto px-7 py-6 bg-paper-2 border border-dashed border-rule rounded-[10px] text-center">
+        <p class="text-[15px] text-text-soft m-0">The upload form is being set up. Check back shortly.</p>
+      </div>
+    ) : (
+      <div class="max-w-[760px] mx-auto">
+        {/* Password gate */}
+        <section id="uv-gate" class="px-7 py-7 bg-paper-2 border border-muted rounded-[12px]">
+          <div class="kicker text-red mb-3">Granny check</div>
+          <h2 class="font-display text-ink text-[28px] leading-tight mb-3">Enter the gaggle password</h2>
+          <p class="text-[15px] text-text-soft leading-relaxed mb-5 max-w-[60ch]">
+            It's the same password as the song submission form. Ask any granny in your gaggle if you don't have it.
+          </p>
+          <form id="uv-pw-form" class="flex flex-wrap gap-3 items-center" novalidate>
+            <input id="uv-pw-input" type="password" autocomplete="off" placeholder="Password" aria-label="Password"
+              class="flex-1 min-w-[200px] px-4 py-3 text-[15px] bg-card text-ink border-[1.5px] border-muted rounded-lg focus:outline-none focus:border-red" />
+            <button type="submit" class="btn btn-pill">Unlock</button>
+          </form>
+          <p id="uv-pw-error" class="hidden text-red text-[14px] font-bold mt-3">That's not the right password. Ask a granny.</p>
+        </section>
+
+        {/* Upload form */}
+        <section id="uv-form-section" class="hidden">
+          <ul class="uv-tips px-6 py-5 mb-6 bg-paper-2 border border-muted rounded-[12px]">
+            <li><strong>Five minutes at most</strong> for Show and Tell. Shorter is welcome.</li>
+            <li><strong>Hold the phone sideways</strong> if you can. Upright works too.</li>
+            <li><strong>One video per form.</strong> Come back and fill it in again for the next one.</li>
+            <li>We'll add a title card with your gaggle's name, so you don't need to make one.</li>
+          </ul>
+
+          <form id="uv-form" class="uv-form" novalidate>
+            <label class="uv-field">
+              <span class="uv-label">Your name</span>
+              <input type="text" name="name" required maxlength="120" autocomplete="name" />
+            </label>
+
+            <label class="uv-field">
+              <span class="uv-label">Your email</span>
+              <input type="email" name="email" required maxlength="200" autocomplete="email" />
+              <span class="uv-hint">So we can tell you it arrived. We never put your name or email on YouTube.</span>
+            </label>
+
+            <label class="uv-field">
+              <span class="uv-label">Gaggle</span>
+              <select name="gaggle" required>
+                <option value="">Choose your gaggle</option>
+                {gaggles.map((g) => <option value={g.name} data-display={g.aka ?? ""}>{g.name}</option>)}
+                <option value="__other__">My gaggle isn't listed</option>
+              </select>
+            </label>
+
+            <label class="uv-field hidden" id="uv-gaggle-other-field">
+              <span class="uv-label">Your gaggle's name</span>
+              <input type="text" name="gaggle_other" maxlength="120" autocomplete="off" />
+              <span class="uv-hint">Write it the way you'd like it to appear on screen.</span>
+            </label>
+
+            <label class="uv-field">
+              <span class="uv-label">What kind of video is it?</span>
+              <select name="kind" required>
+                <option value="show_and_tell">Show and Tell (a song or an action)</option>
+                <option value="memorial">Memorial</option>
+                <option value="speaker">Speaker</option>
+                <option value="workshop">Workshop</option>
+              </select>
+            </label>
+
+            <label class="uv-field">
+              <span class="uv-label" id="uv-title-label">Song title</span>
+              <input type="text" name="title" required maxlength="200" autocomplete="off" />
+              <span class="uv-hint" id="uv-title-hint">This goes on the title card at the start of your video.</span>
+            </label>
+
+            <div id="uv-song-fields" class="uv-group">
+              <label class="uv-field">
+                <span class="uv-label">Tune</span>
+                <input type="text" name="tune" maxlength="200" autocomplete="off" />
+                <span class="uv-hint"><span class="uv-optional">Optional:</span> The melody you set your words to.</span>
+              </label>
+
+              <label class="uv-field">
+                <span class="uv-label">Songwriters</span>
+                <input type="text" name="songwriters" maxlength="300" autocomplete="off" />
+                <span class="uv-hint"><span class="uv-optional">Optional:</span> Who wrote the words.</span>
+              </label>
+
+              <label class="uv-field">
+                <span class="uv-label">Lyrics</span>
+                <textarea name="lyrics" rows="6" maxlength="20000"></textarea>
+                <span class="uv-hint"><span class="uv-optional">Optional:</span> Paste them in if you'd like them shared along with the video.</span>
+              </label>
+            </div>
+
+            <label class="uv-field">
+              <span class="uv-label">A sentence or two about it</span>
+              <textarea name="description" rows="3" maxlength="1000"></textarea>
+              <span class="uv-hint"><span class="uv-optional">Optional:</span> Where you sang it, what it was for, anything you'd like viewers to know.</span>
+            </label>
+
+            <div class="uv-field">
+              <label class="uv-label" for="uv-file">Your video</label>
+              <input id="uv-file" type="file" name="video" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,.avi,.3gp,.mts,.wmv,.mpg,.mpeg" />
+              <span class="uv-hint" id="uv-file-info">Pick the video from your phone or computer. Big files are fine; they go up in small pieces.</span>
+            </div>
+
+            <label class="uv-field">
+              <span class="uv-label">Or a link to it</span>
+              <input type="url" name="link" maxlength="1000" placeholder="https://" autocomplete="off" />
+              <span class="uv-hint"><span class="uv-optional">Optional:</span> If the video already lives on Google Drive, Dropbox or the like, paste the sharing link here instead.</span>
+            </label>
+
+            <div class="uv-field">
+              <label class="uv-label" for="uv-cover">Cover picture</label>
+              <input id="uv-cover" type="file" name="cover" accept="image/jpeg,image/png,image/webp,image/heic" />
+              <span class="uv-hint"><span class="uv-optional">Optional:</span> A photo to show before the video plays.</span>
+            </div>
+
+            <label class="uv-field">
+              <span class="uv-label">Anything else we should know?</span>
+              <textarea name="notes" rows="3" maxlength="2000"></textarea>
+              <span class="uv-hint"><span class="uv-optional">Optional:</span> Notes for the UnCon committee. These stay private.</span>
+            </label>
+
+            <label class="uv-check">
+              <input type="checkbox" name="permission" required />
+              <span>Everyone in this video is happy for it to be shown at the UnCon and posted on the International Raging Grannies YouTube channel.</span>
+            </label>
+
+            {/* Honeypot: bots fill this; real browsers don't see it. */}
+            <div class="uv-honeypot" aria-hidden="true">
+              <label>Don't fill this in if you're human <input type="text" name="hp" tabindex="-1" autocomplete="off" /></label>
+            </div>
+
+            <div class="flex justify-center">
+              <div class="cf-turnstile" data-sitekey={TURNSTILE_SITEKEY} data-theme="light"></div>
+            </div>
+
+            <div id="uv-progress" class="uv-progress hidden" aria-live="polite">
+              <div class="uv-bar"><div id="uv-bar-fill" class="uv-bar-fill"></div></div>
+              <p id="uv-progress-text" class="uv-progress-text"></p>
+              <p class="uv-hint">Keep this page open until it finishes. A long video can take a while on home internet.</p>
+            </div>
+
+            <div class="uv-actions">
+              <button type="submit" class="btn btn-pill" id="uv-submit">Send video</button>
+              <span id="uv-status" class="uv-status" role="status" aria-live="polite"></span>
+            </div>
+          </form>
+        </section>
+
+        {/* Confirmation */}
+        <section id="uv-success" class="hidden text-center px-7 py-10 bg-paper-2 border border-muted rounded-[12px]">
+          <div class="kicker text-red mb-3">Got it</div>
+          <h2 class="font-display text-ink text-[36px] leading-tight mb-3">Your video is in.</h2>
+          <p class="text-[17px] text-text-soft leading-relaxed max-w-[60ch] mx-auto">Thank you, Granny! We'll tidy it up, add your title card and get it ready for the UnCon.</p>
+          <p class="text-[14px] text-text-soft mt-4">Your reference: <strong id="uv-ref" class="text-ink"></strong></p>
+          <p class="text-[15px] text-text-soft leading-relaxed max-w-[60ch] mx-auto mt-3">
+            Got another one? <a href="#" id="uv-another" class="uv-link">Send another video</a>.
+          </p>
+        </section>
+
+        <div id="uv-config" data-pw-hash={PW_HASH} hidden></div>
+      </div>
+    )}
+  </article>
+
+  {formAvailable && (
+    <script is:inline async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
+  )}
+
+  {formAvailable && (
+    <script>
+      const $ = (s: string) => document.querySelector(s) as HTMLElement | null;
+      // Shared with /submit/ so one unlock covers both forms in a tab.
+      const SS_KEY = "irg-submit-unlocked";
+      const SS_PW_KEY = "irg-submit-pw";
+      const PW_HASH = $("#uv-config")?.dataset.pwHash || "";
+      const MAX_SIZE = 3 * 1024 * 1024 * 1024;
+      const PARALLEL = 3;
+      const TRIES = 6;
+
+      const gate = $("#uv-gate")!;
+      const formSection = $("#uv-form-section")!;
+      const success = $("#uv-success")!;
+      const pwForm = $("#uv-pw-form") as HTMLFormElement;
+      const pwInput = $("#uv-pw-input") as HTMLInputElement;
+      const pwError = $("#uv-pw-error")!;
+      const form = $("#uv-form") as HTMLFormElement;
+      const statusEl = $("#uv-status")!;
+      const submitBtn = $("#uv-submit") as HTMLButtonElement;
+      const progress = $("#uv-progress")!;
+      const barFill = $("#uv-bar-fill")!;
+      const progressText = $("#uv-progress-text")!;
+      const fileInput = $("#uv-file") as HTMLInputElement;
+      const fileInfo = $("#uv-file-info")!;
+      const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+
+      let uploading = false;
+
+      async function sha256Hex(text: string) {
+        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+        return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      function showForm() {
+        gate.classList.add("hidden");
+        success.classList.add("hidden");
+        formSection.classList.remove("hidden");
+      }
+
+      if (sessionStorage.getItem(SS_KEY) === "1" && sessionStorage.getItem(SS_PW_KEY)) showForm();
+
+      pwForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        pwError.classList.add("hidden");
+        const entered = pwInput.value;
+        if (!entered) return;
+        if ((await sha256Hex(entered.trim())) === PW_HASH) {
+          sessionStorage.setItem(SS_KEY, "1");
+          sessionStorage.setItem(SS_PW_KEY, entered);
+          showForm();
+        } else {
+          pwError.classList.remove("hidden");
+          pwInput.select();
+        }
+      });
+
+      // "My gaggle isn't listed" reveals a free-text field.
+      const gaggleSelect = field("gaggle") as unknown as HTMLSelectElement;
+      const otherField = $("#uv-gaggle-other-field")!;
+      const syncGaggle = () => {
+        const other = gaggleSelect.value === "__other__";
+        otherField.classList.toggle("hidden", !other);
+        if (other) field("gaggle_other").focus();
+      };
+      gaggleSelect.addEventListener("change", syncGaggle);
+
+      // Song-only fields and the title wording follow the kind of video.
+      const kindSelect = field("kind") as unknown as HTMLSelectElement;
+      const TITLE_LABEL: Record<string, [string, string]> = {
+        show_and_tell: ["Song title", "This goes on the title card at the start of your video."],
+        memorial: ["Who are we remembering?", "Her name, as it should appear on the title card."],
+        speaker: ["Talk title", "The title of the talk, or the speaker's name."],
+        workshop: ["Workshop title", "This goes on the title card at the start of your video."],
+      };
+      const syncKind = () => {
+        const [label, hint] = TITLE_LABEL[kindSelect.value] ?? TITLE_LABEL.show_and_tell;
+        $("#uv-title-label")!.textContent = label;
+        $("#uv-title-hint")!.textContent = hint;
+        $("#uv-song-fields")!.classList.toggle("hidden", kindSelect.value !== "show_and_tell");
+      };
+      kindSelect.addEventListener("change", syncKind);
+
+      const mb = (bytes: number) =>
+        bytes >= 1024 ** 3 ? (bytes / 1024 ** 3).toFixed(2) + " GB" : Math.max(1, Math.round(bytes / 1024 ** 2)) + " MB";
+
+      fileInput.addEventListener("change", () => {
+        const f = fileInput.files?.[0];
+        fileInfo.textContent = f
+          ? `${f.name}, ${mb(f.size)}.`
+          : "Pick the video from your phone or computer. Big files are fine; they go up in small pieces.";
+      });
+
+      function setStatus(text: string, state = "") {
+        statusEl.textContent = text;
+        if (state) statusEl.dataset.state = state;
+        else statusEl.removeAttribute("data-state");
+      }
+
+      function setProgress(done: number, total: number) {
+        const pct = total ? Math.min(100, Math.floor((done / total) * 100)) : 0;
+        barFill.style.width = pct + "%";
+        progressText.textContent = `${pct}% sent (${mb(done)} of ${mb(total)})`;
+      }
+
+      const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+      async function api(path: string, init: RequestInit) {
+        const res = await fetch(path, init);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          const err = new Error(data.message || `Something went wrong (${res.status}).`) as Error & { status?: number };
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      }
+
+      /** Send one chunk, retrying through dropped connections. */
+      async function sendPart(file: File, n: number, partSize: number, qs: string, onBytes: (b: number) => void) {
+        const blob = file.slice((n - 1) * partSize, Math.min(n * partSize, file.size));
+        for (let attempt = 1; ; attempt++) {
+          try {
+            const data = await api(`/api/uncon/part?${qs}&n=${n}`, { method: "PUT", body: blob });
+            onBytes(blob.size);
+            return { partNumber: data.partNumber as number, etag: data.etag as string };
+          } catch (err: any) {
+            // 4xx means the server refused it; retrying won't help.
+            const fatal = err.status && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
+            if (fatal || attempt >= TRIES) throw err;
+            setStatus("Connection hiccup. Trying again…", "sending");
+            await sleep(Math.min(2000 * 2 ** (attempt - 1), 30000));
+            setStatus("Sending…", "sending");
+          }
+        }
+      }
+
+      async function uploadFile(file: File, start: any) {
+        const qs = new URLSearchParams({ id: start.id, uploadId: start.uploadId, token: start.token }).toString();
+        const parts: { partNumber: number; etag: string }[] = [];
+        let sent = 0;
+        let next = 1;
+        setProgress(0, file.size);
+        const lane = async () => {
+          while (next <= start.parts) {
+            const n = next++;
+            parts.push(await sendPart(file, n, start.partSize, qs, (b) => setProgress((sent += b), file.size)));
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(PARALLEL, start.parts) }, lane));
+
+        const cover = (field("cover") as HTMLInputElement).files?.[0];
+        if (cover) {
+          setStatus("Sending the cover picture…", "sending");
+          try {
+            await api(`/api/uncon/cover?${qs}`, {
+              method: "PUT", body: cover, headers: { "Content-Type": cover.type || "image/jpeg" },
+            });
+          } catch {
+            // The video matters more than the picture; carry on without it.
+          }
+        }
+
+        setStatus("Finishing up…", "sending");
+        for (let attempt = 1; ; attempt++) {
+          try {
+            return await api("/api/uncon/complete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: start.id, uploadId: start.uploadId, token: start.token, parts }),
+            });
+          } catch (err: any) {
+            if (attempt >= TRIES || (err.status && err.status < 500)) throw err;
+            await sleep(3000 * attempt);
+          }
+        }
+      }
+
+      window.addEventListener("beforeunload", (e) => {
+        if (uploading) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (uploading) return;
+        setStatus("");
+
+        const password = sessionStorage.getItem(SS_PW_KEY) || "";
+        if (!password) return setStatus("Session expired. Refresh and re-enter the password.", "error");
+
+        const file = fileInput.files?.[0] || null;
+        const link = field("link").value.trim();
+        const other = gaggleSelect.value === "__other__";
+        const gaggle = other ? field("gaggle_other").value.trim() : gaggleSelect.value;
+        const display = other ? gaggle : gaggleSelect.selectedOptions[0]?.dataset.display || "";
+
+        if (!field("name").value.trim() || !field("email").value.trim()) {
+          return setStatus("Please fill in your name and email.", "error");
+        }
+        if (!gaggle) return setStatus("Please choose your gaggle.", "error");
+        if (!field("title").value.trim()) return setStatus("Please give us a title for the title card.", "error");
+        if (!file && !link) return setStatus("Add your video, or paste a link to it.", "error");
+        if (file && file.size > MAX_SIZE) {
+          return setStatus("That file is over 3 GB. Paste a link to it instead.", "error");
+        }
+        if (!field("permission").checked) {
+          return setStatus("Please tick the box to say we may show and post the video.", "error");
+        }
+        const turnstile = (form.querySelector('[name="cf-turnstile-response"]') as HTMLInputElement)?.value || "";
+        if (!turnstile) return setStatus("The spam check hasn't finished loading. Give it a moment and try again.", "error");
+
+        uploading = true;
+        submitBtn.disabled = true;
+        setStatus(file ? "Sending…" : "Sending your details…", "sending");
+
+        try {
+          const start = await api("/api/uncon/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              password,
+              "cf-turnstile-response": turnstile,
+              hp: field("hp").value,
+              name: field("name").value,
+              email: field("email").value,
+              gaggle,
+              gaggle_display: display,
+              gaggle_listed: !other,
+              kind: kindSelect.value,
+              title: field("title").value,
+              tune: kindSelect.value === "show_and_tell" ? field("tune").value : "",
+              songwriters: kindSelect.value === "show_and_tell" ? field("songwriters").value : "",
+              lyrics: kindSelect.value === "show_and_tell" ? field("lyrics").value : "",
+              description: field("description").value,
+              notes: field("notes").value,
+              permission: field("permission").checked,
+              link: file ? "" : link,
+              file: file ? { name: file.name, size: file.size, type: file.type } : null,
+            }),
+          });
+
+          if (file && start.mode === "file") {
+            progress.classList.remove("hidden");
+            await uploadFile(file, start);
+          }
+
+          $("#uv-ref")!.textContent = start.id;
+          formSection.classList.add("hidden");
+          success.classList.remove("hidden");
+          success.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (err: any) {
+          setStatus(err?.message || "Something went wrong. Please try again.", "error");
+          submitBtn.disabled = false;
+          // The spam-check token is spent after one use; get a fresh one.
+          (window as any).turnstile?.reset?.();
+        } finally {
+          uploading = false;
+        }
+      });
+
+      $("#uv-another")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        // Keep name, email and gaggle; clear what belongs to the last video.
+        for (const n of ["title", "tune", "songwriters", "lyrics", "description", "link", "notes"]) field(n).value = "";
+        fileInput.value = "";
+        (field("cover") as HTMLInputElement).value = "";
+        field("permission").checked = false;
+        fileInfo.textContent = "Pick the video from your phone or computer. Big files are fine; they go up in small pieces.";
+        progress.classList.add("hidden");
+        barFill.style.width = "0%";
+        setStatus("");
+        submitBtn.disabled = false;
+        (window as any).turnstile?.reset?.();
+        showForm();
+      });
+    </script>
+  )}
+
+  <style is:global>
+    .uv-link { color: var(--color-red); text-decoration: none; border-bottom: 1.5px solid var(--color-red); font-weight: 600; }
+    .uv-link:hover { background: var(--color-red); color: var(--color-on-dark); }
+    .uv-tips { margin: 0 0 24px; list-style: disc; padding-left: 44px; display: grid; gap: 6px; font-size: 16px; color: var(--color-ink); }
+    .uv-form { display: grid; gap: 22px; margin-top: 8px; }
+    .uv-group { display: grid; gap: 22px; }
+    .uv-group.hidden { display: none; }
+    .uv-field { display: grid; gap: 6px; }
+    .uv-field.hidden { display: none; }
+    .uv-label { font: 800 12px/1.2 var(--font-body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-ink); }
+    .uv-hint { font-size: 13px; color: var(--color-text-soft); line-height: 1.4; }
+    .uv-optional { color: var(--color-red); font-weight: 700; }
+    .uv-form input[type="text"], .uv-form input[type="email"], .uv-form input[type="url"],
+    .uv-form select, .uv-form textarea, .uv-form input[type="file"] {
+      width: 100%; padding: 12px 14px; font: 400 16px/1.4 var(--font-body); color: var(--color-ink);
+      background: var(--color-card); border: 1.5px solid var(--color-muted); border-radius: 10px;
+      transition: border-color 0.15s ease;
+    }
+    .uv-form textarea { resize: vertical; line-height: 1.55; }
+    .uv-form input:focus, .uv-form select:focus, .uv-form textarea:focus { outline: none; border-color: var(--color-red); }
+    .uv-form select {
+      appearance: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23422a69' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
+      background-repeat: no-repeat; background-position: right 14px center; background-size: 14px; padding-right: 40px;
+    }
+    .uv-check { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; color: var(--color-text); cursor: pointer; line-height: 1.45; }
+    .uv-check input { margin-top: 3px; width: 20px; height: 20px; flex: none; accent-color: var(--color-red); }
+    .uv-honeypot { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .uv-progress { display: grid; gap: 8px; }
+    .uv-progress.hidden { display: none; }
+    .uv-bar { height: 16px; background: var(--color-paper-2); border: 1.5px solid var(--color-muted); border-radius: 999px; overflow: hidden; }
+    .uv-bar-fill { height: 100%; width: 0; background: var(--color-ink); transition: width 0.3s ease; }
+    .uv-progress-text { margin: 0; font-weight: 700; color: var(--color-ink); font-size: 15px; }
+    .uv-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .uv-status { font-size: 15px; font-weight: 600; color: var(--color-text-soft); }
+    .uv-status[data-state="error"] { color: var(--color-red); }
+    .uv-status[data-state="sending"] { color: var(--color-ink); }
+  </style>
+</BaseLayout>

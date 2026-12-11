@@ -6,7 +6,9 @@ import icon from "astro-icon";
 export default defineConfig({
   site: "https://raginggrannies.org",
   integrations: [
-    sitemap({ filter: (page) => !page.includes("/your-gaggle-site/") }),
+    sitemap({
+      filter: (page) => !page.includes("/your-gaggle-site/") && !page.includes("/uncon/upload/"),
+    }),
     icon(),
   ],
   vite: {
