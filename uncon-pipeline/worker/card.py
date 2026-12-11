@@ -80,6 +80,43 @@ def gaggle_display_name(gaggle: str) -> str:
     return f"{g} Raging Grannies"
 
 
+# Words that stay lowercase inside a title (never first or last).
+SMALL_WORDS = {"a", "an", "and", "as", "at", "but", "by", "for", "in", "nor",
+               "of", "on", "or", "the", "to", "vs", "via"}
+
+
+def fix_case(text: str) -> str:
+    """Title-case a title that was typed entirely in lowercase.
+
+    Anything with a capital letter in it is left exactly as typed: the
+    granny chose that, and it may hold an acronym (ICE, NRA) or a French
+    title that title case would get wrong.
+    """
+    text = " ".join(text.split())
+    if not text or text != text.lower() or not any(c.isalpha() for c in text):
+        return text
+
+    def cap(word: str) -> str:
+        # First letter of each hyphenated part; leave the rest alone.
+        parts = []
+        for part in word.split("-"):
+            i = next((n for n, c in enumerate(part) if c.isalpha()), None)
+            if i is not None:
+                part = part[:i] + part[i].upper() + part[i + 1:]
+                # Irish names: o'brien -> O'Brien (but l'eau stays L'eau).
+                if part[i:i + 2] in ("O'", "O\u2019") and part[i + 2:i + 3].isalpha():
+                    part = part[:i + 2] + part[i + 2].upper() + part[i + 3:]
+            parts.append(part)
+        return "-".join(parts)
+
+    words = text.split(" ")
+    last = len(words) - 1
+    return " ".join(
+        w if 0 < i < last and w.strip("\"\u201c\u201d'\u2019(),.:;!?") in SMALL_WORDS else cap(w)
+        for i, w in enumerate(words)
+    )
+
+
 def _tidy(text: str) -> str:
     """Collapse whitespace and turn typewriter apostrophes into real ones."""
     return " ".join(text.split()).replace("'", "\u2019")
@@ -92,8 +129,8 @@ def card_text(kind: str, gaggle: str, title: str, tune: str = "", who: str = "")
     without it the name is built from `gaggle`.
     """
     who = _tidy(who or gaggle_display_name(gaggle))
-    title = _tidy(title)
-    tune = _tidy(tune)
+    title = _tidy(fix_case(title))
+    tune = _tidy(fix_case(tune))
     if kind == "show_and_tell":
         return {
             "eyebrow": ORG,

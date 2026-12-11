@@ -27,7 +27,7 @@ from normalize import normalize
 from probe import KINDS, ProbeError, probe
 
 
-def process(src, out_dir, kind, gaggle, title, tune="", force=False, who="") -> dict:
+def process(src, out_dir, kind, gaggle, title, tune="", force=False, who="", turn="") -> dict:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     result: dict = {"source": str(src), "kind": kind, "status": "received"}
@@ -46,7 +46,7 @@ def process(src, out_dir, kind, gaggle, title, tune="", force=False, who="") -> 
             result["status"] = "flagged"
             return save()
 
-        result["normalize"] = normalize(src, out / "normalized.mp4", kind, r)
+        result["normalize"] = normalize(src, out / "normalized.mp4", kind, r, turn)
         render_card(kind, gaggle, title, tune, who).save(out / "card.png")
         card_clip(out / "card.png", out / "card.mp4")
         result["join"] = join(out / "card.mp4", out / "normalized.mp4", out / "final.mp4")
@@ -70,8 +70,10 @@ def main() -> int:
     ap.add_argument("--title", default="")
     ap.add_argument("--tune", default="")
     ap.add_argument("--force", action="store_true", help="process even if flagged")
+    ap.add_argument("--turn", choices=("left", "right"), default="",
+                    help="quarter turn for footage shot sideways")
     a = ap.parse_args()
-    res = process(a.video, a.out_dir, a.kind, a.gaggle, a.title, a.tune, a.force)
+    res = process(a.video, a.out_dir, a.kind, a.gaggle, a.title, a.tune, a.force, turn=a.turn)
     print(json.dumps({k: res[k] for k in ("status", "flags", "final", "error", "seconds") if k in res},
                      indent=2, ensure_ascii=False))
     return {"processed": 0, "flagged": 2}.get(res["status"], 1)
