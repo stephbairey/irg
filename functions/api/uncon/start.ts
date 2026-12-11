@@ -9,8 +9,11 @@ import {
 } from "./_lib";
 
 export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
-  if (!env.UNCON_BUCKET || !env.SUBMIT_PASSWORD || !env.TURNSTILE_SECRET || !env.UNCON_UPLOAD_SECRET) {
-    return fail("The upload form is not set up yet.", 503);
+  // Names only, never values: tells the Web Granny which setting is absent.
+  const missing = (["UNCON_BUCKET", "SUBMIT_PASSWORD", "TURNSTILE_SECRET", "UNCON_UPLOAD_SECRET"] as const)
+    .filter((name) => !env[name]);
+  if (missing.length) {
+    return json({ ok: false, message: "The upload form is not set up yet.", missing }, 503);
   }
   if (!sameOrigin(request)) return fail("Bad origin.", 403);
 
