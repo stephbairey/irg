@@ -1,16 +1,19 @@
 """Fetch each gaggle's own logo from its subsite, for the title cards.
 
-A gaggle that has set a logo in Appearance > Gaggle Settings publishes it in
-its home page's JSON-LD. This reads every subsite in data/subsites.json,
-downloads any logo found into worker/assets/gaggle-logos/<slug>.<ext> and
-rewrites index.json there, which maps a gaggle's name (as the upload form
-sends it) to its file. Logos no longer published are removed.
+Each subsite's home page says which logo the gaggle chose in Appearance >
+Gaggle Settings (<meta name="irg:logo">): the historical one, the updated one
+or its own, whose picture is in the page's JSON-LD. This reads every subsite
+in data/subsites.json, downloads each custom logo into
+worker/assets/gaggle-logos/<slug>.<ext> and rewrites index.json there, which
+maps a gaggle's name (as the upload form sends it) to its file, or to
+"@updated" for the built-in updated logo. Gaggles on the historical logo are
+not listed: it is the cards' default. Logos no longer published are removed.
 
 Run it from anywhere, then look at the changes and commit them:
 
     python3 uncon-pipeline/sync_logos.py
 
-Standard library only. A gaggle with no logo gets the default granny.
+Standard library only.
 """
 
 from __future__ import annotations
@@ -57,7 +60,13 @@ def _logo_url(html: str) -> str | None:
 def _one(site: dict) -> tuple[str, str | None, bytes | None, str]:
     slug = site["slug"]
     try:
-        url = _logo_url(_get(site["url"]).decode("utf-8", "replace"))
+        html = _get(site["url"]).decode("utf-8", "replace")
+        choice = re.search(r'<meta name="irg:logo" content="([a-z]+)"', html)
+        if choice and choice.group(1) == "updated":
+            return slug, "@updated", None, ""
+        if choice and choice.group(1) == "historical":
+            return slug, None, None, ""
+        url = _logo_url(html)
         if not url:
             return slug, None, None, ""
         ext = Path(url.split("?")[0]).suffix.lower()
@@ -92,6 +101,9 @@ def main() -> int:
 
     index, keep = {}, {"index.json"}
     for slug, ext, data, _ in results:
+        if ext == "@updated":
+            index[names.get(slug, slug).lower()] = "@updated"
+            continue
         if not data:
             continue
         name = f"{slug}{ext}"
@@ -108,7 +120,9 @@ def main() -> int:
     (OUT / "index.json").write_text(json.dumps(dict(sorted(index.items())), indent=2, ensure_ascii=False) + "\n")
     for slug, why in problems:
         print(f"  skipped {slug}: {why}")
-    print(f"{len(index)} gaggle logo(s) out of {len(sites)} sites")
+    own = sum(1 for v in index.values() if v != "@updated")
+    print(f"{own} custom logo(s), {len(index) - own} on the updated logo, "
+          f"{len(sites) - len(index)} on the historical logo")
     return 0
 
 

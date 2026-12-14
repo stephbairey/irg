@@ -251,18 +251,47 @@ function tbl_action_has_real_feature(): bool {
 }
 
 /**
- * Output an inline SVG logo (cropped 526x500 or full 676x1000). The SVG file
- * has no root fill attribute so CSS controls color via the parent class.
+ * Which logo this gaggle shows (D092): 'historical' (the umbrella granny, the
+ * default), 'updated' (the marching granny) or 'custom' (their own upload).
+ * Options saved before the choice existed have no logo_choice: an uploaded
+ * logo then means custom. A custom choice whose picture is gone falls back
+ * to historical.
+ */
+function tbl_logo_choice(): string {
+	static $cache = null;
+	if ( $cache !== null ) {
+		return $cache;
+	}
+	$opts   = get_option( 'tbl_options', [] );
+	$opts   = is_array( $opts ) ? $opts : [];
+	$choice = isset( $opts['logo_choice'] ) ? (string) $opts['logo_choice'] : '';
+	$has    = (bool) tbl_logo_attachment( (int) ( $opts['logo_id'] ?? 0 ) );
+	if ( $choice === 'updated' ) {
+		return $cache = 'updated';
+	}
+	if ( $choice === 'custom' || ( $choice === '' && $has ) ) {
+		return $cache = $has ? 'custom' : 'historical';
+	}
+	return $cache = 'historical';
+}
+
+/**
+ * Output an inline SVG logo: 'historical' (the whole umbrella granny, 665x1254),
+ * or the updated mark as 'cropped' (526x500) or 'full' (676x1000). The SVG
+ * files have no fill attribute so CSS controls color via the parent class.
  *
- * @param string $variant 'cropped' or 'full'.
+ * @param string $variant 'historical', 'cropped' or 'full'.
  * @return string SVG markup, or empty string if the file is missing.
  */
 function tbl_logo_svg( string $variant = 'cropped' ): string {
 	static $cache = [];
+	if ( ! in_array( $variant, [ 'historical', 'cropped', 'full' ], true ) ) {
+		$variant = 'cropped';
+	}
 	if ( isset( $cache[ $variant ] ) ) {
 		return $cache[ $variant ];
 	}
-	$file = TBL_DIR . '/assets/images/logo-' . ( $variant === 'full' ? 'full' : 'cropped' ) . '.svg';
+	$file = TBL_DIR . '/assets/images/logo-' . $variant . '.svg';
 	if ( ! is_readable( $file ) ) {
 		return $cache[ $variant ] = '';
 	}
@@ -281,6 +310,9 @@ function tbl_custom_logo(): ?array {
 	static $cache = false;
 	if ( $cache !== false ) {
 		return $cache;
+	}
+	if ( tbl_logo_choice() !== 'custom' ) {
+		return $cache = null;
 	}
 	return $cache = tbl_logo_attachment( (int) tbl_get_option( 'logo_id' ) );
 }
@@ -328,29 +360,154 @@ function tbl_logo_attachment( int $id ): ?array {
 }
 
 /**
- * Header or footer brand mark: the uploaded gaggle logo as an <img>, or the
- * shared network SVG. Callers wrap this in .tbl-brand-mark / .tbl-footer-logo.
- *
- * @param string $context 'header' (cropped SVG) or 'footer' (full SVG).
+ * True when a picture is line art in one colour on a see-through background,
+ * so the footer can recolour it (D092). Looks at a 48px sample of the
+ * `medium` rendition. False when GD is missing or the file is unreadable,
+ * which leaves the logo on its chip.
  */
-function tbl_brand_mark_html( string $context = 'header' ): string {
-	$logo = tbl_custom_logo();
-	if ( $logo && $context === 'footer' && tbl_footer_logo() ) {
-		$logo = tbl_footer_logo();
+function tbl_image_is_one_colour( int $id ): bool {
+	if ( $id <= 0 || ! function_exists( 'imagecreatefromstring' ) || ! function_exists( 'imagecopyresampled' ) ) {
+		return false;
 	}
-	if ( $logo ) {
-		$dims = ( $logo['width'] && $logo['height'] )
-			? ' width="' . (int) $logo['width'] . '" height="' . (int) $logo['height'] . '"'
-			: '';
-		return '<img class="tbl-logo-img" src="' . esc_url( $logo['url'] ) . '" alt=""' . $dims . ' decoding="async" />';
+	$file = get_attached_file( $id );
+	if ( ! $file ) {
+		return false;
 	}
-	return tbl_logo_svg( $context === 'footer' ? 'full' : 'cropped' );
+	$meta = wp_get_attachment_metadata( $id );
+	if ( is_array( $meta ) && ! empty( $meta['sizes']['medium']['file'] ) ) {
+		$medium = dirname( $file ) . '/' . $meta['sizes']['medium']['file'];
+		if ( is_readable( $medium ) ) {
+			$file = $medium;
+		}
+	}
+	if ( ! is_readable( $file ) || filesize( $file ) > 3 * 1024 * 1024 ) {
+		return false;
+	}
+	$info = @getimagesize( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+	if ( ! $info || $info[0] * $info[1] > 4000000 ) {
+		return false;
+	}
+	$src = @imagecreatefromstring( (string) file_get_contents( $file ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+	if ( ! $src ) {
+		return false;
+	}
+	if ( ! imageistruecolor( $src ) ) {
+		imagepalettetotruecolor( $src );
+	}
+	$n  = 48;
+	$im = imagecreatetruecolor( $n, $n );
+	imagealphablending( $im, false );
+	imagesavealpha( $im, true );
+	imagefill( $im, 0, 0, imagecolorallocatealpha( $im, 0, 0, 0, 127 ) );
+	imagecopyresampled( $im, $src, 0, 0, 0, 0, $n, $n, imagesx( $src ), imagesy( $src ) );
+
+	$clear = 0;
+	$solid = [];
+	for ( $y = 0; $y < $n; $y++ ) {
+		for ( $x = 0; $x < $n; $x++ ) {
+			$c = imagecolorat( $im, $x, $y );
+			$a = ( $c >> 24 ) & 0x7F; // 0 opaque, 127 clear
+			if ( $a > 110 ) {
+				$clear++;
+			} elseif ( $a < 20 ) {
+				$solid[] = [ ( $c >> 16 ) & 0xFF, ( $c >> 8 ) & 0xFF, $c & 0xFF ];
+			}
+		}
+	}
+	if ( $clear < $n * $n * 0.1 || count( $solid ) < 20 ) {
+		return false;
+	}
+	$mean = [ 0, 0, 0 ];
+	foreach ( $solid as $p ) {
+		$mean[0] += $p[0];
+		$mean[1] += $p[1];
+		$mean[2] += $p[2];
+	}
+	$count = count( $solid );
+	$mean  = [ $mean[0] / $count, $mean[1] / $count, $mean[2] / $count ];
+	foreach ( $solid as $p ) {
+		if ( abs( $p[0] - $mean[0] ) > 48 || abs( $p[1] - $mean[1] ) > 48 || abs( $p[2] - $mean[2] ) > 48 ) {
+			return false;
+		}
+	}
+	return true;
 }
 
 /**
- * Favicon URL. The shared SVG mark unless a near-square gaggle logo is set,
- * in which case its 150px thumbnail is used. Wide or tall logos make poor
- * tab icons, so they keep the network mark.
+ * True when the gaggle's own logo can be recoloured for the footer. The
+ * answer is worked out when Gaggle Settings is saved; a logo set another way
+ * (scripts/set-gaggle-logo.mjs) is checked on first view and remembered.
+ */
+function tbl_logo_is_one_colour(): bool {
+	static $cache = null;
+	if ( $cache !== null ) {
+		return $cache;
+	}
+	$logo = tbl_custom_logo();
+	if ( ! $logo ) {
+		return $cache = false;
+	}
+	$opts = get_option( 'tbl_options', [] );
+	$opts = is_array( $opts ) ? $opts : [];
+	if ( (int) ( $opts['logo_mono_for'] ?? 0 ) === $logo['id'] ) {
+		return $cache = ! empty( $opts['logo_mono'] );
+	}
+	$mono                  = tbl_image_is_one_colour( $logo['id'] );
+	$opts['logo_mono_for'] = $logo['id'];
+	$opts['logo_mono']     = $mono ? 1 : 0;
+	update_option( 'tbl_options', $opts );
+	return $cache = $mono;
+}
+
+/**
+ * How the footer shows the logo: 'svg' (a built-in mark), 'light' (the
+ * gaggle's own light version), 'mask' (their one-colour logo, recoloured) or
+ * 'chip' (their logo on a cream chip).
+ */
+function tbl_footer_logo_mode(): string {
+	if ( ! tbl_custom_logo() ) {
+		return 'svg';
+	}
+	if ( tbl_footer_logo() ) {
+		return 'light';
+	}
+	return tbl_logo_is_one_colour() ? 'mask' : 'chip';
+}
+
+/**
+ * Header or footer brand mark: one of the two built-in SVG marks, or the
+ * uploaded gaggle logo. Callers wrap this in .tbl-brand-mark / .tbl-footer-logo.
+ *
+ * @param string $context 'header' or 'footer'.
+ */
+function tbl_brand_mark_html( string $context = 'header' ): string {
+	$logo = tbl_custom_logo();
+	if ( ! $logo ) {
+		if ( tbl_logo_choice() === 'updated' ) {
+			return tbl_logo_svg( $context === 'footer' ? 'full' : 'cropped' );
+		}
+		return tbl_logo_svg( 'historical' );
+	}
+	if ( $context === 'footer' ) {
+		$mode = tbl_footer_logo_mode();
+		if ( $mode === 'light' ) {
+			$logo = tbl_footer_logo();
+		} elseif ( $mode === 'mask' ) {
+			// The picture is used as a stencil; CSS supplies the colour.
+			$ratio = ( $logo['width'] && $logo['height'] ) ? $logo['width'] . ' / ' . $logo['height'] : '1 / 1';
+			return '<span class="tbl-logo-mask" style="--tbl-logo:url(&quot;' . esc_url( $logo['url'] ) . '&quot;);aspect-ratio:' . esc_attr( $ratio ) . '"></span>';
+		}
+	}
+	$dims = ( $logo['width'] && $logo['height'] )
+		? ' width="' . (int) $logo['width'] . '" height="' . (int) $logo['height'] . '"'
+		: '';
+	return '<img class="tbl-logo-img" src="' . esc_url( $logo['url'] ) . '" alt=""' . $dims . ' decoding="async" />';
+}
+
+/**
+ * Favicon URL. The chosen built-in mark, unless a near-square gaggle logo is
+ * set, in which case its 150px thumbnail is used. Wide or tall logos make
+ * poor tab icons, so they get the historical mark.
  */
 function tbl_favicon_url(): string {
 	$logo = tbl_custom_logo();
@@ -360,7 +517,8 @@ function tbl_favicon_url(): string {
 			return $thumb;
 		}
 	}
-	return TBL_URI . '/assets/images/logo-cropped.svg?v=' . TBL_VERSION;
+	$mark = tbl_logo_choice() === 'updated' ? 'cropped' : 'historical';
+	return TBL_URI . '/assets/images/logo-' . $mark . '.svg?v=' . TBL_VERSION;
 }
 
 /**
@@ -368,7 +526,7 @@ function tbl_favicon_url(): string {
  * output should be suppressed to avoid two competing icons).
  */
 function tbl_favicon_is_custom(): bool {
-	return strpos( tbl_favicon_url(), '/assets/images/logo-cropped.svg' ) === false;
+	return strpos( tbl_favicon_url(), '/assets/images/logo-' ) === false;
 }
 
 /**

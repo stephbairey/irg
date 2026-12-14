@@ -38,6 +38,7 @@ function tbl_register_options(): void {
 			'type'              => 'array',
 			'sanitize_callback' => 'tbl_sanitize_options',
 			'default'           => [
+				'logo_choice'         => 'historical',
 				'logo_id'             => 0,
 				'logo_has_name'       => 0,
 				'footer_logo_id'      => 0,
@@ -59,7 +60,8 @@ function tbl_register_options(): void {
 		TBL_OPTIONS_PAGE
 	);
 
-	add_settings_field( 'logo_id',             'Gaggle logo',                  'tbl_field_logo',              TBL_OPTIONS_PAGE, 'tbl_options_main' );
+	add_settings_field( 'logo_choice',         'Logo',                         'tbl_field_logo_choice',       TBL_OPTIONS_PAGE, 'tbl_options_main' );
+	add_settings_field( 'logo_id',             'Your own logo',                'tbl_field_logo',              TBL_OPTIONS_PAGE, 'tbl_options_main' );
 	add_settings_field( 'logo_has_name',       'Logo and name',                'tbl_field_logo_has_name',     TBL_OPTIONS_PAGE, 'tbl_options_main' );
 	add_settings_field( 'footer_logo_id',      'Light logo for the footer',    'tbl_field_footer_logo',       TBL_OPTIONS_PAGE, 'tbl_options_main' );
 	add_settings_field( 'hero_image_id',       'Hero Image',                   'tbl_field_hero_image',        TBL_OPTIONS_PAGE, 'tbl_options_main' );
@@ -77,9 +79,12 @@ add_action( 'admin_init', 'tbl_register_options' );
  */
 function tbl_sanitize_options( $input ): array {
 	$out = [
+		'logo_choice'         => 'historical',
 		'logo_id'             => 0,
 		'logo_has_name'       => 0,
 		'footer_logo_id'      => 0,
+		'logo_mono_for'       => 0,
+		'logo_mono'           => 0,
 		'hero_image_id'       => 0,
 		'display_name'        => '',
 		'youtube_channel_url' => '',
@@ -102,10 +107,31 @@ function tbl_sanitize_options( $input ): array {
 			add_settings_error(
 				TBL_OPTIONS_KEY,
 				'tbl_logo_invalid',
-				'The gaggle logo must be an image file (PNG, JPG, WebP or GIF). The network mark will be used instead.',
+				'Your own logo must be an image file (PNG, JPG, WebP or GIF). The historical logo will be used instead.',
 				'error'
 			);
 		}
+	}
+	// Which logo to show (D092). Saves from before the choice existed carry
+	// no logo_choice: an uploaded logo then means custom.
+	$choice = isset( $input['logo_choice'] ) ? (string) $input['logo_choice'] : ( $out['logo_id'] ? 'custom' : 'historical' );
+	if ( ! in_array( $choice, [ 'historical', 'updated', 'custom' ], true ) ) {
+		$choice = 'historical';
+	}
+	if ( $choice === 'custom' && ! $out['logo_id'] ) {
+		$choice = 'historical';
+		add_settings_error(
+			TBL_OPTIONS_KEY,
+			'tbl_logo_missing',
+			'You picked "Custom logo" but did not choose a picture, so the historical logo is showing. Choose your logo picture and save again.',
+			'error'
+		);
+	}
+	$out['logo_choice'] = $choice;
+	if ( $out['logo_id'] ) {
+		// Can the footer recolour it? Worked out once, here.
+		$out['logo_mono_for'] = $out['logo_id'];
+		$out['logo_mono']     = tbl_image_is_one_colour( $out['logo_id'] ) ? 1 : 0;
 	}
 	$out['logo_has_name'] = ! empty( $input['logo_has_name'] ) ? 1 : 0;
 	if ( ! empty( $input['footer_logo_id'] ) ) {
@@ -163,6 +189,53 @@ function tbl_sanitize_options( $input ): array {
 /* ---- field renderers ---------------------------------------------------- */
 
 /**
+ * Which logo the gaggle shows (D092): the historical umbrella granny (the
+ * default), the updated marching granny, or a picture of their own. The
+ * three upload fields below are only shown for "Custom logo".
+ */
+function tbl_field_logo_choice(): void {
+	$choice  = tbl_logo_choice();
+	$choices = [
+		'historical' => [ 'Historical logo', 'The granny with her umbrella raised. This is what you get if you do nothing.', 'historical' ],
+		'updated'    => [ 'Updated logo', 'The marching granny, as on raginggrannies.org.', 'full' ],
+		'custom'     => [ 'Custom logo', 'A logo of your own. Choose the picture below.', '' ],
+	];
+	?>
+	<fieldset class="tbl-logo-choice">
+		<legend class="screen-reader-text">Logo</legend>
+		<?php foreach ( $choices as $value => $c ) : ?>
+			<label style="display:flex;align-items:center;gap:12px;margin:0 0 10px">
+				<input type="radio" name="<?php echo esc_attr( TBL_OPTIONS_KEY ); ?>[logo_choice]" value="<?php echo esc_attr( $value ); ?>" <?php checked( $choice, $value ); ?> />
+				<span class="tbl-logo-choice-art" style="display:inline-flex;justify-content:center;width:44px;height:56px;color:#422a69" aria-hidden="true"><?php
+				if ( $c[2] ) {
+					echo str_replace( '<svg ', '<svg style="height:100%;width:auto;fill:currentColor" ', tbl_logo_svg( $c[2] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- local SVG file
+				}
+				?></span>
+				<span><strong><?php echo esc_html( $c[0] ); ?></strong><br /><span class="description"><?php echo esc_html( $c[1] ); ?></span></span>
+			</label>
+		<?php endforeach; ?>
+	</fieldset>
+	<script>
+		(function () {
+			var radios = document.querySelectorAll('.tbl-logo-choice input[type=radio]');
+			var fields = ['.tbl-logo-field', '.tbl-logo-has-name-field', '.tbl-footer-logo-field'];
+			function sync() {
+				var custom = false;
+				radios.forEach(function (r) { if (r.checked && r.value === 'custom') custom = true; });
+				fields.forEach(function (sel) {
+					var el = document.querySelector(sel);
+					var row = el && el.closest('tr');
+					if (row) row.style.display = custom ? '' : 'none';
+				});
+			}
+			radios.forEach(function (r) { r.addEventListener('change', sync); });
+			document.addEventListener('DOMContentLoaded', sync);
+		})();
+	</script>
+	<?php
+}
+
+/**
  * Media picker for the gaggle's own logo (D081). Any size or shape; the
  * front end fits it with CSS. 0 means "use the shared network mark".
  */
@@ -179,12 +252,12 @@ function tbl_field_logo(): void {
 			<?php if ( $src ) : ?>
 				<img src="<?php echo esc_url( $src ); ?>" alt="" style="max-width:240px;max-height:120px;width:auto;height:auto;border:1px solid #ccc;background:#fff;padding:6px" />
 			<?php else : ?>
-				<em style="color:#666">No gaggle logo set. The shared Raging Grannies mark will be used.</em>
+				<em style="color:#666">No picture chosen yet.</em>
 			<?php endif; ?>
 		</div>
 		<button type="button" class="button" id="tbl_logo_pick">Choose logo</button>
 		<button type="button" class="button" id="tbl_logo_clear" <?php echo $id ? '' : 'style="display:none"'; ?>>Clear</button>
-		<p class="description">Shown in the header and footer of every page. PNG or JPG with a transparent or white background works best. Any shape is fine; the site fits it. Leave empty to keep the shared Raging Grannies mark.</p>
+		<p class="description">Shown in the header and footer of every page. A PNG with a see-through background works best, at least 1000 pixels on its longer side. Any shape is fine; the site fits it.</p>
 	</div>
 	<script>
 		(function () {
@@ -214,7 +287,7 @@ function tbl_field_logo(): void {
 			});
 			if (clear) clear.addEventListener('click', function () {
 				idEl.value = '0';
-				preview.innerHTML = '<em style="color:#666">No gaggle logo set. The shared Raging Grannies mark will be used.</em>';
+				preview.innerHTML = '<em style="color:#666">No picture chosen yet.</em>';
 				clear.style.display = 'none';
 			});
 		})();
@@ -230,12 +303,12 @@ function tbl_field_logo_has_name(): void {
 	$opts    = get_option( TBL_OPTIONS_KEY, [] );
 	$checked = ! empty( $opts['logo_has_name'] );
 	?>
-	<label>
+	<label class="tbl-logo-has-name-field">
 		<input type="checkbox" name="<?php echo esc_attr( TBL_OPTIONS_KEY ); ?>[logo_has_name]" value="1" <?php checked( $checked ); ?> />
 		My logo already includes our name
 	</label>
 	<p class="description">
-		Tick this if the words are part of your logo picture, so the site does not print your name a second time next to it. Only applies when a gaggle logo is set.
+		Tick this if the words are part of your logo picture, so the site does not print your name a second time next to it.
 	</p>
 	<?php
 }
@@ -258,12 +331,12 @@ function tbl_field_footer_logo(): void {
 			<?php if ( $src ) : ?>
 				<img src="<?php echo esc_url( $src ); ?>" alt="" style="max-width:240px;max-height:120px;width:auto;height:auto;border:1px solid #ccc;background:#422a69;padding:6px" />
 			<?php else : ?>
-				<em style="color:#666">No light logo set. The footer shows your regular logo on a cream chip.</em>
+				<em style="color:#666">No light logo set.</em>
 			<?php endif; ?>
 		</div>
 		<button type="button" class="button" id="tbl_footer_logo_pick">Choose light logo</button>
 		<button type="button" class="button" id="tbl_footer_logo_clear" <?php echo $id ? '' : 'style="display:none"'; ?>>Clear</button>
-		<p class="description">Optional. The footer is dark purple, so a dark logo is shown there on a cream chip. If you have a cream or white version of your logo on a see-through background, choose it here and the footer will use it with no chip. Only applies when a gaggle logo is set.</p>
+		<p class="description">Optional, and most gaggles can skip it. The footer is dark. A logo in a single colour on a see-through background is turned light there automatically. A logo with several colours is shown on a cream panel; if you have a cream or white version of it on a see-through background, choose it here and the footer will use that instead.</p>
 	</div>
 	<script>
 		(function () {
@@ -293,7 +366,7 @@ function tbl_field_footer_logo(): void {
 			});
 			if (clear) clear.addEventListener('click', function () {
 				idEl.value = '0';
-				preview.innerHTML = '<em style="color:#666">No light logo set. The footer shows your regular logo on a cream chip.</em>';
+				preview.innerHTML = '<em style="color:#666">No light logo set.</em>';
 				clear.style.display = 'none';
 			});
 		})();

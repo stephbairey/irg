@@ -139,6 +139,9 @@ body.tbl-logo-custom .tbl-brand-mark {
 	object-fit: contain;
 	display: block;
 }
+/* Historical mark (D092): a tall figure, so it gets the taller box too. */
+body.tbl-logo-historical .tbl-brand-mark { width: auto; height: 48px; }
+body.tbl-logo-historical .tbl-brand-mark svg { width: auto; height: 100%; }
 body.tbl-logo-has-name .tbl-brand-text { display: none; }
 @media (max-width: 767px) {
 	body.tbl-logo-custom .tbl-brand-mark,
@@ -1563,6 +1566,17 @@ a.tbl-issue-chip:hover, a.tbl-issue-chip:focus-visible {
 	max-width: 240px; max-height: 64px;
 	object-fit: contain;
 	display: block;
+}
+/* A one-colour gaggle logo is used as a stencil and takes the footer's
+   own light colour, like the built-in marks (D092). */
+.tbl-footer-logo .tbl-logo-mask {
+	display: block;
+	height: 54px;
+	max-width: 240px;
+	background: var(--color-on-dark);
+	opacity: .9;
+	-webkit-mask: var(--tbl-logo) center / contain no-repeat;
+	mask: var(--tbl-logo) center / contain no-repeat;
 }
 body.tbl-logo-has-name .tbl-footer-wordmark { display: none; }
 .tbl-footer-wordmark {

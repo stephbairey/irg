@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TBL_VERSION', '1.32.0' );
+define( 'TBL_VERSION', '1.33.0' );
 define( 'TBL_DIR', get_template_directory() );
 define( 'TBL_URI', get_template_directory_uri() );
 
@@ -112,8 +112,8 @@ function tbl_body_classes( array $classes ): array {
 	if ( ! tbl_get_option( 'youtube_channel_url' ) ) {
 		$classes[] = 'tbl-no-videos';
 	}
+	$classes[] = 'tbl-logo-' . tbl_logo_choice();
 	if ( tbl_custom_logo() ) {
-		$classes[] = 'tbl-logo-custom';
 		if ( tbl_get_option( 'logo_has_name' ) ) {
 			$classes[] = 'tbl-logo-has-name';
 		}
@@ -121,6 +121,15 @@ function tbl_body_classes( array $classes ): array {
 	return $classes;
 }
 add_filter( 'body_class', 'tbl_body_classes' );
+
+/**
+ * Say which logo this gaggle uses, for tools that read the page (the UnCon
+ * title cards pick the same one).
+ */
+function tbl_logo_choice_meta(): void {
+	echo '<meta name="irg:logo" content="' . esc_attr( tbl_logo_choice() ) . '" />' . "\n";
+}
+add_action( 'wp_head', 'tbl_logo_choice_meta', 4 );
 
 /**
  * When the favicon comes from the gaggle logo (D081), drop core's site_icon
