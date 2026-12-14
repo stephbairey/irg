@@ -30,9 +30,10 @@ which does not hold them, and an upload is refused if an email address has
 found its way into the title or description.
 
 Settings (environment):
-    UNCON_YOUTUBE_CHANNEL   id of the channel uploads must go to (UC...).
-                            Required. Uploads are refused if the saved sign-in
-                            is for any other channel.
+    UNCON_YOUTUBE_CHANNEL   id of the channel uploads must go to. Defaults to
+                            the IRG channel. Uploads are refused if the saved
+                            sign-in is for any other channel.
+    UNCON_YOUTUBE_TOKEN     saved YouTube sign-in (see google_auth.py)
 """
 
 from __future__ import annotations
@@ -55,7 +56,8 @@ from archive import CHUNK, _retry, _send, drive_service, fetch, file_info, mark
 from card import EVENT, KIND_LABEL
 from google_auth import load_credentials
 
-EXPECTED_CHANNEL = os.environ.get("UNCON_YOUTUBE_CHANNEL", "").strip()
+# The International Raging Grannies channel (@international-raging-grannies).
+EXPECTED_CHANNEL = os.environ.get("UNCON_YOUTUBE_CHANNEL", "UCIU4NnspYj-4hPg9Ly29wTg").strip()
 CATEGORY = "29"  # Nonprofits & Activism
 SCOPES_NEEDED = {"https://www.googleapis.com/auth/youtube.upload",
                  "https://www.googleapis.com/auth/youtube"}
@@ -107,9 +109,12 @@ class Channel:
 
     def __init__(self, yt=None):
         if yt is None:
-            creds = load_credentials()
-            if not SCOPES_NEEDED <= set(creds.scopes or []):
-                raise YouTubeError("the saved Google sign-in has no YouTube access; "
+            try:
+                creds = load_credentials(youtube=True)
+            except FileNotFoundError:
+                creds = None
+            if creds is None or not SCOPES_NEEDED <= set(creds.scopes or []):
+                raise YouTubeError("there is no saved YouTube sign-in; "
                                    "run: python google_auth.py --youtube")
             yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
         self.yt = yt
