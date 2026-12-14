@@ -69,7 +69,6 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     id,
     received: new Date().toISOString(),
     ...fields,
-    cover: null,
   };
 
   const name = clean(file.name, 255);

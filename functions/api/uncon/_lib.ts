@@ -2,7 +2,6 @@
 //
 // Flow: POST /api/uncon/start   password + Turnstile + form fields -> submission id + upload token
 //       PUT  /api/uncon/part    one 8 MiB chunk at a time, straight into R2 via the bucket binding
-//       PUT  /api/uncon/cover   optional cover picture
 //       POST /api/uncon/complete  stitches the parts and writes ready.json for the worker to find
 //
 // Nothing here touches WordPress. The processing worker polls the bucket for
@@ -41,13 +40,8 @@ export const KINDS = ["show_and_tell", "memorial", "speaker", "workshop"] as con
 export const VIDEO_EXTENSIONS = [
   "mp4", "mov", "m4v", "webm", "mkv", "avi", "3gp", "3g2", "mts", "m2ts", "wmv", "mpg", "mpeg",
 ];
-export const IMAGE_TYPES: Record<string, string> = {
-  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic",
-};
-
 export const PART_SIZE = 8 * 1024 * 1024; // every part but the last must be exactly this
 export const MAX_FILE_SIZE = 3 * 1024 * 1024 * 1024; // 3 GB
-export const MAX_COVER_SIZE = 15 * 1024 * 1024;
 export const TOKEN_TTL_SECONDS = 24 * 3600;
 
 export const json = (body: unknown, status = 200) =>
@@ -61,7 +55,6 @@ export const fail = (message: string, status = 400) => json({ ok: false, message
 export const videoKey = (id: string) => `incoming/${id}/original`;
 export const metaKey = (id: string) => `incoming/${id}/meta.json`;
 export const readyKey = (id: string) => `incoming/${id}/ready.json`;
-export const coverKey = (id: string) => `incoming/${id}/cover`;
 
 export const ID_PATTERN = /^u27-\d{8}-[a-z2-7]{10}$/;
 

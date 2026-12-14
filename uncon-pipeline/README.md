@@ -11,7 +11,7 @@ Videos gaggles send for the 2027 UnConvention: upload form, processing, archive,
 | Worker | `uncon-pipeline/worker/` | Python + ffmpeg: probe, normalize, title card, join, Drive archive, status sheet |
 
 The video never passes through WordPress. A finished upload leaves
-`incoming/<id>/{original,meta.json,ready.json}` (plus optional `cover`) in R2.
+`incoming/<id>/{original,meta.json,ready.json}` in R2.
 
 ## Pages settings the intake needs (Production and Preview)
 

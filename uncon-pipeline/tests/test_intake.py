@@ -94,12 +94,6 @@ s, d = call("PUT", f"/api/uncon/part?{qs}&n=1", blob[:size], raw=True)  # retry 
 parts = [p for p in parts if p["partNumber"] != 1] + [{"partNumber": 1, "etag": d.get("etag")}]
 check("all parts uploaded, part 1 re-sent", s == 200 and len(parts) == n_parts)
 
-s, d = call("PUT", f"/api/uncon/cover?{qs}", b"\xff\xd8\xff" + b"0" * 2000, raw=True,
-            headers={"Content-Type": "image/jpeg"})
-check("cover picture accepted", s == 200, f"{s} {d}")
-s, d = call("PUT", f"/api/uncon/cover?{qs}", b"hello", raw=True, headers={"Content-Type": "text/html"})
-check("non-image cover refused", s == 400, f"{s} {d}")
-
 body = {"id": start["id"], "uploadId": start["uploadId"], "token": start["token"]}
 s, d = call("POST", "/api/uncon/complete", {**body, "parts": parts[:-1]})
 check("complete with a part missing refused", s == 400, f"{s} {d}")

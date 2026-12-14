@@ -146,12 +146,6 @@ if (existsSync(DATA)) {
               <span class="uv-hint" id="uv-file-info">Pick the video from your phone or computer. Big files are fine; they go up in small pieces.</span>
             </div>
 
-            <div class="uv-field">
-              <label class="uv-label" for="uv-cover">Cover picture</label>
-              <input id="uv-cover" type="file" name="cover" accept="image/jpeg,image/png,image/webp,image/heic" />
-              <span class="uv-hint"><span class="uv-optional">Optional:</span> A photo to show before the video plays.</span>
-            </div>
-
             <label class="uv-field">
               <span class="uv-label">Anything else we should know?</span>
               <textarea name="notes" rows="3" maxlength="2000"></textarea>
@@ -356,18 +350,6 @@ if (existsSync(DATA)) {
         };
         await Promise.all(Array.from({ length: Math.min(PARALLEL, start.parts) }, lane));
 
-        const cover = (field("cover") as HTMLInputElement).files?.[0];
-        if (cover) {
-          setStatus("Sending the cover picture…", "sending");
-          try {
-            await api(`/api/uncon/cover?${qs}`, {
-              method: "PUT", body: cover, headers: { "Content-Type": cover.type || "image/jpeg" },
-            });
-          } catch {
-            // The video matters more than the picture; carry on without it.
-          }
-        }
-
         setStatus("Finishing up…", "sending");
         for (let attempt = 1; ; attempt++) {
           try {
@@ -469,7 +451,6 @@ if (existsSync(DATA)) {
         // Keep name, email and gaggle; clear what belongs to the last video.
         for (const n of ["title", "tune", "songwriters", "lyrics", "description", "notes"]) field(n).value = "";
         fileInput.value = "";
-        (field("cover") as HTMLInputElement).value = "";
         field("permission").checked = false;
         fileInfo.textContent = "Pick the video from your phone or computer. Big files are fine; they go up in small pieces.";
         progress.classList.add("hidden");
