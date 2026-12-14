@@ -51,6 +51,7 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 
+import notify
 import status
 from archive import CHUNK, _retry, _send, drive_service, fetch, file_info, mark
 from card import EVENT, KIND_LABEL
@@ -345,7 +346,18 @@ def upload(submission_id: str, channel=None, drive=None, again: bool = False,
         fields = {"status": "uploaded", "youtube_url": watch_url(video_id), "error": ""}
         if notes:
             fields["claims"] = "; ".join(notes)
-        status.update(submission_id, drive=drive, **fields)
+        row = status.update(submission_id, drive=drive, **fields)
+        if action != "already uploaded":
+            # The Web Granny's report: form details come from the sheet row
+            # (the report file leaves out the submitter), the rest from the report.
+            card_path = fetch(submission_id, "card", work, drive) if card else None
+            notify.report("uploaded", submission_id, {**report.get("submission", {}), **{
+                k: row.get(k, "") for k in ("submitter_name", "submitter_email", "notes")}},
+                {"YouTube": watch_url(video_id), "Status sheet": row.get("sheet"),
+                 "Drive folder": row.get("drive_folder")},
+                problem="; ".join(notes), card=card_path,
+                extra={"YouTube title": body["snippet"]["title"], "Playlist": playlist_title(kind),
+                       "Length": row.get("duration"), "Source video": row.get("source")})
         return {"submission": submission_id, "video_id": video_id,
                 "url": watch_url(video_id), "action": action, "thumbnail": thumb, "notes": notes}
     finally:
@@ -356,7 +368,8 @@ def upload_pending(channel=None, drive=None) -> list[dict]:
     """Upload every submission whose sheet row says "archived". Stops for the
     day when YouTube says the allowance is used up."""
     drive = drive or drive_service()
-    pending = [r["submission_id"] for r in status.rows(drive) if r["status"] == "archived"]
+    waiting = {r["submission_id"]: r for r in status.rows(drive) if r["status"] == "archived"}
+    pending = list(waiting)
     if not pending:
         return []
     channel = channel or Channel()
@@ -371,9 +384,15 @@ def upload_pending(channel=None, drive=None) -> list[dict]:
             break
         except Exception as e:  # noqa: BLE001 - one bad video must not stop the rest
             results.append({"submission": sid, "action": "failed", "error": str(e)[-400:]})
+            message = f"YouTube: {str(e)[-400:]}"
             try:
                 # Stays "archived" so the next run tries again.
-                status.update(sid, drive=drive, error=f"YouTube: {str(e)[-400:]}")
+                row = status.update(sid, drive=drive, error=message)
+                # Mailed once per problem, not on every retry of the same one.
+                if waiting[sid].get("error") != message:
+                    notify.report("youtube_failed", sid, row,
+                                  {"Status sheet": row.get("sheet"), "Drive folder": row.get("drive_folder")},
+                                  problem=str(e)[-400:])
             except Exception:  # noqa: BLE001
                 pass
     return results

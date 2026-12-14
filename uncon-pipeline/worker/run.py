@@ -32,6 +32,7 @@ Settings (environment):
     UNCON_POLL_SECONDS   default 120
     UNCON_DRIVE_ROOT     Drive folder name (see archive.py)
     UNCON_YOUTUBE_AUTO   1 = upload archived videos to YouTube after each sweep
+    UNCON_EMAIL          1 = send the "we got it" and Web Granny emails (notify.py)
     UNCON_YOUTUBE_CHANNEL  channel id uploads must go to (see youtube.py)
 """
 
@@ -52,6 +53,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
+import notify
 import status
 from archive import archive, drive_service, fetch, find_original_by_hash
 from process import process
@@ -150,8 +152,15 @@ def handle(s3, sid: str, force: bool = False) -> str:
     work.mkdir(parents=True)
     drive = drive_service()
 
-    def finish(st: str, keep_in_r2: bool, **fields) -> str:
-        status.update(sid, drive=drive, status=st, **fields)
+    def finish(st: str, keep_in_r2: bool, card: Path | None = None, **fields) -> str:
+        row = status.update(sid, drive=drive, status=st, **fields)
+        # The Web Granny hears about every flag. A clean one is reported here
+        # only when YouTube is off; otherwise youtube.py reports it with the link.
+        if st == "flagged" or (st == "archived" and os.environ.get("UNCON_YOUTUBE_AUTO") != "1"):
+            notify.report(st, sid, meta,
+                          {"Status sheet": row.get("sheet"), "Drive folder": fields.get("drive_folder")},
+                          problem=notify._one_line(status._cell(fields.get("flags", ""))) if st == "flagged" else "",
+                          card=card, extra={"Length": fields.get("duration"), "Source video": fields.get("source")})
         if keep_in_r2:
             _put_json(s3, base + "state.json", {**state, "status": st,
                                                 "at": datetime.now(timezone.utc).isoformat()})
@@ -176,6 +185,12 @@ def handle(s3, sid: str, force: bool = False) -> str:
     if original.stat().st_size != source.get("size"):
         raise RuntimeError("downloaded size does not match the upload")
     sha = _sha256(original)
+
+    # "We got it", once per submission however many times it is retried.
+    if not force and _get_json(s3, base + "notified.json") is None:
+        sent = notify.submitter_received(meta)
+        _put_json(s3, base + "notified.json", {"submitter": sent,
+                                               "at": datetime.now(timezone.utc).isoformat()})
 
     twin = find_original_by_hash(sha, drive)
     if twin and twin != sid:
@@ -218,7 +233,7 @@ def handle(s3, sid: str, force: bool = False) -> str:
 
     if res["status"] == "flagged":
         return finish("flagged", True, flags=res.get("flags", []), drive_folder=done["folder"], **common)
-    return finish("archived", False, flags=res.get("flags", []), error="",
+    return finish("archived", False, card=out / "card.png", flags=res.get("flags", []), error="",
                   drive_folder=done["folder"], **common)
 
 
@@ -282,6 +297,9 @@ def attempt(s3, sid: str, force: bool = False) -> str | None:
                           error=f"try {state['attempts']} of {MAX_ATTEMPTS}: {str(e)[-400:]}")
         except Exception:  # noqa: BLE001
             log(f"{sid}: could not write the failure to the sheet")
+        if state["attempts"] >= MAX_ATTEMPTS:
+            notify.report("failed", sid, _get_json(s3, base + "ready.json") or {},
+                          problem=f"gave up after {MAX_ATTEMPTS} tries: {str(e)[-400:]}")
         shutil.rmtree(WORK / sid, ignore_errors=True)
         return "failed"
 

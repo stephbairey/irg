@@ -5,6 +5,7 @@
 #   ~/.irg-uncon-google-client.json  the OAuth client downloaded from Google Cloud
 #   ~/.irg-uncon-google-token.json   written by google_auth.py after signing in as webgranny
 #   ~/.irg-uncon-youtube-token.json  written by google_auth.py --youtube
+#   ~/.irg-webgranny-smtp            mail relay: "SMTP server:", "Username:", "Password:" lines
 # They are the same files the commands use when run by hand, so signing in
 # again updates the worker too (restart it afterwards). They must belong to
 # uid 1000: the worker refreshes the token files.
@@ -12,6 +13,8 @@
 # Settings go in a .env file beside this one (not committed):
 #   UNCON_DRIVE_ROOT=IRG UnCon 2027 Videos (TEST)   while testing; leave out for the real folder
 #   UNCON_YOUTUBE_AUTO=1                            upload archived videos to YouTube as private
+#   UNCON_EMAIL=1                                   send the "we got it" and Web Granny emails
+#   UNCON_NOTIFY_TO=someone@example.org             where the Web Granny's reports go
 #
 #   docker compose up -d --build     start, or restart after a code change
 #   docker compose logs -f           watch it
@@ -25,11 +28,15 @@ services:
       UNCON_POLL_SECONDS: "120"
       UNCON_DRIVE_ROOT: "${UNCON_DRIVE_ROOT:-IRG UnCon 2027 Videos}"
       UNCON_YOUTUBE_AUTO: "${UNCON_YOUTUBE_AUTO:-0}"
+      UNCON_EMAIL: "${UNCON_EMAIL:-0}"
+      UNCON_NOTIFY_TO: "${UNCON_NOTIFY_TO:-webgranny@gmail.com}"
+      UNCON_SMTP_FILE: /secrets/smtp.txt
     volumes:
       - ${HOME}/.irg-uncon-r2.txt:/secrets/r2.txt:ro
       - ${HOME}/.irg-uncon-google-client.json:/secrets/google-client.json:ro
       - ${HOME}/.irg-uncon-google-token.json:/secrets/google-token.json
       - ${HOME}/.irg-uncon-youtube-token.json:/secrets/youtube-token.json
+      - ${HOME}/.irg-webgranny-smtp:/secrets/smtp.txt:ro
       - uncon-work:/work
 volumes:
   uncon-work:

@@ -31,6 +31,9 @@ META = {"kind": "show_and_tell", "gaggle": "Santa Fe", "gaggle_display": "Santa 
 PRIVATE = {"submitter_name": "Private Person", "submitter_email": "private.person@example.org"}
 
 
+MAILS: list[dict] = []
+
+
 class FakeArchive:
     """Stands in for the Drive archive of one or more submissions."""
 
@@ -73,6 +76,7 @@ class FakeSheet:
 
     def update(self, sid, drive=None, **fields):
         self.data.setdefault(sid, {"submission_id": sid}).update(fields)
+        return {**self.data[sid], "sheet": "https://sheet.example"}
 
     def rows(self, drive=None):
         return [dict(r) for r in self.data.values()]
@@ -117,6 +121,9 @@ def setup(tmp, **kw):
     sheet = FakeSheet(kw.get("sids", (SID,)))
     youtube.file_info, youtube.mark, youtube.fetch = arch.file_info, arch.mark, arch.fetch
     youtube.status.update, youtube.status.rows = sheet.update, sheet.rows
+    MAILS.clear()
+    youtube.notify.report = lambda event, sid, meta, links=None, **kw: MAILS.append(
+        {"event": event, "sid": sid, "meta": meta, "links": links or {}, **kw}) or True
     return arch, sheet
 
 
@@ -152,11 +159,14 @@ def test_upload_and_repeat(tmp):
     assert sheet.data[SID]["status"] == "uploaded"
     assert sheet.data[SID]["youtube_url"] == "https://youtu.be/vid1"
     assert arch.marks[0] == {"unconYoutubeState": "uploading"}, "must be marked before the upload starts"
+    assert [m["event"] for m in MAILS] == ["uploaded"]
+    assert MAILS[0]["links"]["YouTube"] == "https://youtu.be/vid1" and MAILS[0]["card"].name == "card.png"
 
     second = youtube.upload(SID, ch, drive=object())
     assert second["action"] == "already uploaded" and second["video_id"] == "vid1"
     assert len(ch.inserted) == 1 and len(ch.playlist_items) == 1 and len(ch.thumbs) == 1
     assert second["thumbnail"] == "unchanged"
+    assert len(MAILS) == 1, "a repeat run must not mail again"
 
     arch.md5[(SID, "card")] = "md5-new-card"  # card re-made: thumbnail follows, video does not
     third = youtube.upload(SID, ch, drive=object())
@@ -220,11 +230,23 @@ def test_pending_and_quota(tmp):
     ch = FakeChannel(quota_after=2)
     res = youtube.upload_pending(ch, drive=object())
     assert [r["action"] for r in res] == ["uploaded", "uploaded", "stopped"]
+    assert [m["event"] for m in MAILS] == ["uploaded", "uploaded"], "running out of quota is not mailed"
     assert sheet.data[sids[2]]["status"] == "archived", "left for tomorrow"
     ch.quota_after = None
     res = youtube.upload_pending(ch, drive=object())
     assert [r["submission"] for r in res] == [sids[2]] and len(ch.inserted) == 3
     assert sheet.data[sids[3]]["status"] == "flagged"
+
+
+def test_youtube_failure_mailed_once(tmp):
+    arch, sheet = setup(tmp)
+    ch = FakeChannel()
+    ch.lists = {}  # no playlist: every try fails the same way
+    for _ in range(3):
+        res = youtube.upload_pending(ch, drive=object())
+        assert res[0]["action"] == "failed"
+    assert [m["event"] for m in MAILS] == ["youtube_failed"]
+    assert sheet.data[SID]["status"] == "archived"
 
 
 def test_real_requests(tmp):
