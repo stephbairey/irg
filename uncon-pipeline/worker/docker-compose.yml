@@ -1,20 +1,35 @@
 # UnCon video worker.
 #
-# Put three files in ./secrets (never commit them):
-#   r2.txt              access key id, secret, S3 endpoint (one per line)
-#   google-client.json  the OAuth client downloaded from Google Cloud
-#   google-token.json   written by google_auth.py after signing in as webgranny
-#   youtube-token.json  written by google_auth.py --youtube (optional)
-# The folder must be writable by uid 1000: the worker refreshes the token file.
+# Reads its secrets from the home folder of whoever runs it (never committed):
+#   ~/.irg-uncon-r2.txt              access key id, secret, S3 endpoint (one per line)
+#   ~/.irg-uncon-google-client.json  the OAuth client downloaded from Google Cloud
+#   ~/.irg-uncon-google-token.json   written by google_auth.py after signing in as webgranny
+#   ~/.irg-uncon-youtube-token.json  written by google_auth.py --youtube
+# They are the same files the commands use when run by hand, so signing in
+# again updates the worker too (restart it afterwards). They must belong to
+# uid 1000: the worker refreshes the token files.
+#
+# Settings go in a .env file beside this one (not committed):
+#   UNCON_DRIVE_ROOT=IRG UnCon 2027 Videos (TEST)   while testing; leave out for the real folder
+#   UNCON_YOUTUBE_AUTO=1                            upload archived videos to YouTube as private
+#
+#   docker compose up -d --build     start, or restart after a code change
+#   docker compose logs -f           watch it
+#   docker compose down              stop
 services:
   uncon-worker:
     build: .
+    container_name: uncon-worker
     restart: unless-stopped
     environment:
       UNCON_POLL_SECONDS: "120"
-      # UNCON_DRIVE_ROOT: "IRG UnCon 2027 Videos (TEST)"   # uncomment while testing
+      UNCON_DRIVE_ROOT: "${UNCON_DRIVE_ROOT:-IRG UnCon 2027 Videos}"
+      UNCON_YOUTUBE_AUTO: "${UNCON_YOUTUBE_AUTO:-0}"
     volumes:
-      - ./secrets:/secrets
+      - ${HOME}/.irg-uncon-r2.txt:/secrets/r2.txt:ro
+      - ${HOME}/.irg-uncon-google-client.json:/secrets/google-client.json:ro
+      - ${HOME}/.irg-uncon-google-token.json:/secrets/google-token.json
+      - ${HOME}/.irg-uncon-youtube-token.json:/secrets/youtube-token.json
       - uncon-work:/work
 volumes:
   uncon-work:
