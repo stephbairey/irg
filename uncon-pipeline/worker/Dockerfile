@@ -19,6 +19,7 @@ ENV PYTHONUNBUFFERED=1 \
     UNCON_R2_FILE=/secrets/r2.txt \
     UNCON_GOOGLE_CLIENT=/secrets/google-client.json \
     UNCON_GOOGLE_TOKEN=/secrets/google-token.json \
+    UNCON_YOUTUBE_TOKEN=/secrets/youtube-token.json \
     UNCON_WORK_DIR=/work
 
 CMD ["python", "run.py"]

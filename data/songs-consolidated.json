@@ -3331,9 +3331,7 @@
     "tune": "Bad / Bad Leroy Brown",
     "songwriter": "Cathy Turnbull and Claudia Harsh and Nydia McCrohan",
     "songwriters": [
-      "Cathy Turnbull",
-      "Claudia Harsh",
-      "Nydia McCrohan"
+      "Cathy Turnbull and Claudia Harsh and Nydia McCrohan"
     ],
     "gaggle": "Charlotte",
     "gaggles": [
@@ -3342,7 +3340,6 @@
     "issues": [
       "Elections & Democracy",
       "Government & Power",
-      "Racism & Social Justice",
       "War & Peace"
     ],
     "key_or_starting_note": "",

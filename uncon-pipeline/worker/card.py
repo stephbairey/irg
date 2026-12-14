@@ -14,11 +14,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
 from normalize import AUDIO_ENCODE, AUDIO_RATE, FPS, HEIGHT, VIDEO_ENCODE, WIDTH, _ffmpeg
 from probe import KINDS
@@ -26,7 +27,10 @@ from probe import KINDS
 HERE = Path(__file__).resolve().parent
 FONT_DISPLAY = HERE / "fonts" / "RumRaisin-Regular.ttf"
 FONT_BODY = HERE / "fonts" / "NunitoSans-Variable.ttf"
-LOGO = HERE / "assets" / "logo-full.png"
+LOGO = HERE / "assets" / "logo-default.png"
+GAGGLE_LOGOS = HERE / "assets" / "gaggle-logos"  # filled by ../sync_logos.py
+LOGO_BOX = (150, 130, 560, 820)  # x, y, width, height of the space left of the text
+MAX_UPSCALE = 2.5  # a small logo is enlarged this much at most, then sits smaller
 
 EVENT = "UnCon 2027"
 ORG = "International Raging Grannies"
@@ -200,14 +204,56 @@ def _tracked(draw, xy, text, font, fill, tracking):
         x += draw.textlength(ch, font=font) + tracking
 
 
-def _logo(height: int, tint: str | None) -> Image.Image:
-    logo = Image.open(LOGO).convert("RGBA")
-    w = round(logo.width * height / logo.height)
-    logo = logo.resize((w, height), Image.LANCZOS)
-    if tint:
-        solid = Image.new("RGBA", logo.size, tint)
+def gaggle_logo(gaggle: str) -> Path | None:
+    """The gaggle's own logo file, if it has set one on its subsite."""
+    try:
+        index = json.loads((GAGGLE_LOGOS / "index.json").read_text())
+    except (OSError, ValueError):
+        return None
+    name = index.get(" ".join(gaggle.split()).lower())
+    path = GAGGLE_LOGOS / name if name else None
+    return path if path and path.is_file() else None
+
+
+def _one_colour(logo: Image.Image) -> bool:
+    """True for line art in a single colour on a clear background, which can
+    be recoloured for the dark card."""
+    small = logo.resize((64, 64))
+    raw = small.tobytes()
+    solid = [raw[i:i + 3] for i in range(0, len(raw), 4) if raw[i + 3] > 200]
+    if not solid or len(solid) > 64 * 64 * 0.9:
+        return False
+    mean = [sum(c[i] for c in solid) / len(solid) for i in range(3)]
+    return max(abs(c[i] - mean[i]) for c in solid for i in range(3)) < 40
+
+
+def _logo(theme: Theme, path: Path) -> Image.Image:
+    """The logo, sized to fit LOGO_BOX and made to sit well on this theme."""
+    _, _, box_w, box_h = LOGO_BOX
+    logo = ImageOps.exif_transpose(Image.open(path)).convert("RGBA")
+    clear = logo.getchannel("A").getextrema()[0] < 250  # has see-through parts
+    if clear:
+        logo = logo.crop(logo.getchannel("A").getbbox())
+    dark = theme.logo_tint is not None
+    chip = dark and not (clear and _one_colour(logo))  # full-colour art on the dark card
+    pad = 36 if chip else 0
+    scale = min((box_w - 2 * pad) / logo.width, (box_h - 2 * pad) / logo.height, MAX_UPSCALE)
+    logo = logo.resize((max(1, round(logo.width * scale)), max(1, round(logo.height * scale))),
+                       Image.LANCZOS)
+    if chip:
+        out = Image.new("RGBA", (logo.width + 2 * pad, logo.height + 2 * pad), (0, 0, 0, 0))
+        ImageDraw.Draw(out).rounded_rectangle((0, 0, out.width - 1, out.height - 1), 28, fill="#ffffff")
+        out.alpha_composite(logo, (pad, pad))
+        return out
+    if dark:
+        solid = Image.new("RGBA", logo.size, theme.logo_tint)
         solid.putalpha(logo.getchannel("A"))
-        logo = solid
+        return solid
+    if not clear:
+        # A picture with its own white background: let the white take the
+        # card's colour so no box shows.
+        flat = ImageChops.multiply(logo.convert("RGB"), Image.new("RGB", logo.size, theme.bg))
+        return flat.convert("RGBA")
     return logo
 
 
@@ -220,8 +266,9 @@ def render_card(kind: str, gaggle: str, title: str, tune: str = "", who: str = "
     img = Image.new("RGB", (WIDTH, HEIGHT), theme.bg)
     d = ImageDraw.Draw(img)
 
-    logo = _logo(820, theme.logo_tint)
-    img.paste(logo, (150, (HEIGHT - logo.height) // 2), logo)
+    logo = _logo(theme, gaggle_logo(gaggle) or LOGO)
+    bx, by, bw, bh = LOGO_BOX
+    img.paste(logo, (bx + (bw - logo.width) // 2, by + (bh - logo.height) // 2), logo)
 
     x0, x1 = 800, WIDTH - 130
     max_w = x1 - x0

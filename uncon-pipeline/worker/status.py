@@ -135,6 +135,15 @@ def update(submission_id: str, drive=None, sheets=None, **fields) -> dict:
     return row
 
 
+def rows(drive=None, sheets=None) -> list[dict]:
+    """Every row of the sheet, as dicts keyed like update()'s fields."""
+    sheets = sheets or sheets_service()
+    sid = sheet_id(drive, sheets)
+    got = _retry(lambda: sheets.spreadsheets().values().get(
+        spreadsheetId=sid, range=f"{TAB}!A2:{LAST_COL}").execute()).get("values", [])
+    return [dict(zip(KEYS, (r + [""] * len(KEYS))[: len(KEYS)])) for r in got if r and r[0]]
+
+
 def main() -> int:
     if len(sys.argv) < 3 or any("=" not in a for a in sys.argv[2:]):
         print(__doc__)

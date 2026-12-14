@@ -20,8 +20,9 @@ What happens to a submission:
     same file again-> sheet row "flagged" as a duplicate; nothing is archived
     error          -> sheet row "failed"; retried on later polls, 3 tries in all
 
-YouTube upload is not in here yet. report.json carries the title, description
-and playlist for a manual upload in YouTube Studio.
+YouTube upload is a separate, deliberate step: see youtube.py. With
+UNCON_YOUTUBE_AUTO=1 the worker also uploads every "archived" submission (as
+private) at the end of each sweep.
 
 Settings (environment):
     UNCON_R2_FILE        three lines: access key id, secret, S3 endpoint
@@ -30,6 +31,8 @@ Settings (environment):
     UNCON_WORK_DIR       scratch space, default /tmp/uncon-work
     UNCON_POLL_SECONDS   default 120
     UNCON_DRIVE_ROOT     Drive folder name (see archive.py)
+    UNCON_YOUTUBE_AUTO   1 = upload archived videos to YouTube after each sweep
+    UNCON_YOUTUBE_CHANNEL  channel id uploads must go to (see youtube.py)
 """
 
 from __future__ import annotations
@@ -288,6 +291,13 @@ def sweep(s3) -> int:
     for sid in waiting(s3):
         if attempt(s3, sid) is not None:
             count += 1
+    if os.environ.get("UNCON_YOUTUBE_AUTO") == "1":
+        try:
+            import youtube
+            for r in youtube.upload_pending():
+                log(f"{r['submission']}: YouTube {r['action']} {r.get('url') or r.get('error', '')}")
+        except Exception as e:  # noqa: BLE001 - archiving must not depend on YouTube
+            log(f"YouTube step failed: {e}")
     return count
 
 

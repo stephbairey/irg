@@ -4,6 +4,7 @@
 #   r2.txt              access key id, secret, S3 endpoint (one per line)
 #   google-client.json  the OAuth client downloaded from Google Cloud
 #   google-token.json   written by google_auth.py after signing in as webgranny
+#   youtube-token.json  written by google_auth.py --youtube (optional)
 # The folder must be writable by uid 1000: the worker refreshes the token file.
 services:
   uncon-worker:
