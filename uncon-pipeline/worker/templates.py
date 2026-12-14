@@ -1,7 +1,7 @@
 """YouTube title and description for a submission.
 
 Used two ways: written into report.json for a manual YouTube Studio upload,
-and (once the API audit passes) sent with videos.insert.
+and sent with videos.insert by youtube.py.
 
 Never includes the submitter's name or email.
 """

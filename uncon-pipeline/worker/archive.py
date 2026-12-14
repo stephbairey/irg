@@ -164,6 +164,23 @@ def find_original_by_hash(sha256: str, svc=None) -> str | None:
     return (meta.get("appProperties") or {}).get("unconSubmission")
 
 
+def file_info(submission_id: str, role: str, svc=None) -> dict | None:
+    """Id, checksum and appProperties of one archived file of a submission."""
+    svc = svc or drive_service()
+    found = _find(svc, {"unconSubmission": submission_id, "unconRole": role})
+    if not found:
+        return None
+    return _retry(lambda: svc.files().get(
+        fileId=found["id"], fields="id,name,md5Checksum,appProperties").execute())
+
+
+def mark(file_id: str, props: dict, svc=None) -> None:
+    """Add or change appProperties on an archived file (others are kept)."""
+    svc = svc or drive_service()
+    _retry(lambda: svc.files().update(
+        fileId=file_id, body={"appProperties": props}, fields="id").execute())
+
+
 def fetch(submission_id: str, role: str, dest_dir: str | Path, svc=None) -> Path | None:
     """Download one archived file of a submission (e.g. its original)."""
     from googleapiclient.http import MediaIoBaseDownload
