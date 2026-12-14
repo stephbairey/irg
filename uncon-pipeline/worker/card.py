@@ -21,7 +21,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
-from normalize import AUDIO_ENCODE, AUDIO_RATE, FPS, HEIGHT, VIDEO_ENCODE, WIDTH, _ffmpeg
+from normalize import AUDIO_ENCODE, AUDIO_RATE, FPS, HEIGHT, TAG_709, VIDEO_ENCODE, WIDTH, _ffmpeg
 from probe import KINDS
 
 HERE = Path(__file__).resolve().parent
@@ -336,7 +336,7 @@ def card_clip(png: str | Path, dst: str | Path, seconds: float = CARD_SECONDS) -
         "-vf", (
             f"scale={WIDTH}:{HEIGHT}:out_color_matrix=bt709:out_range=tv,"
             f"fade=t=in:st=0:d={FADE_SECONDS},fade=t=out:st={out_start}:d={FADE_SECONDS},"
-            "format=yuv420p,setsar=1"
+            f"format=yuv420p,setsar=1,{TAG_709}"
         ),
         "-map", "0:v:0", "-map", "1:a:0",
         *VIDEO_ENCODE, *AUDIO_ENCODE,

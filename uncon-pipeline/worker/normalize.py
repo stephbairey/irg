@@ -32,6 +32,12 @@ LOUDNESS = {"I": -16.0, "TP": -1.5, "LRA": 11.0}
 # Nominal peak luminance handed to the tone-mapper, per HDR flavour.
 HDR_NPL = {"hlg": 100, "pq": 100}
 
+# The last word on how every frame is labelled. The -color_* options below are
+# not enough: ffmpeg 7.1 carries a source's own labels (even "reserved" or
+# "unknown") through to the output, and the card and the video must match
+# exactly to be joined without re-encoding.
+TAG_709 = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
+
 VIDEO_ENCODE = [
     "-c:v", "libx264", "-preset", "medium", "-crf", "18",
     "-profile:v", "high", "-level:v", "4.1", "-pix_fmt", "yuv420p",
@@ -106,7 +112,7 @@ def video_filter(r: ProbeReport, turn: str = "") -> str:
     head = "[0:v:0]" + ",".join(chain)
 
     if r.is_16x9:
-        return head + "[v]"
+        return f"{head},{TAG_709}[v]"
 
     # Blurred backdrop: blur a small copy (cheap), then scale it up to cover.
     return (
@@ -114,7 +120,7 @@ def video_filter(r: ProbeReport, turn: str = "") -> str:
         f"[bgsrc]scale=480:270:force_original_aspect_ratio=increase,crop=480:270,"
         f"gblur=sigma=12,scale={WIDTH}:{HEIGHT}:flags=bicubic,"
         f"eq=brightness=-0.10:saturation=0.9[bg];"
-        f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p[v]"
+        f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p,{TAG_709}[v]"
     )
 
 
