@@ -27,7 +27,8 @@ from probe import KINDS
 HERE = Path(__file__).resolve().parent
 FONT_DISPLAY = HERE / "fonts" / "RumRaisin-Regular.ttf"
 FONT_BODY = HERE / "fonts" / "NunitoSans-Variable.ttf"
-LOGO = HERE / "assets" / "logo-default.png"
+LOGO = HERE / "assets" / "logo-default.png"          # the historical umbrella granny
+LOGO_UPDATED = HERE / "assets" / "logo-updated.png"  # the marching granny
 GAGGLE_LOGOS = HERE / "assets" / "gaggle-logos"  # filled by ../sync_logos.py
 LOGO_BOX = (150, 130, 560, 820)  # x, y, width, height of the space left of the text
 MAX_UPSCALE = 2.5  # a small logo is enlarged this much at most, then sits smaller
@@ -205,12 +206,15 @@ def _tracked(draw, xy, text, font, fill, tracking):
 
 
 def gaggle_logo(gaggle: str) -> Path | None:
-    """The gaggle's own logo file, if it has set one on its subsite."""
+    """The logo file for a gaggle that chose something other than the
+    historical default on its subsite: its own picture, or the updated logo."""
     try:
         index = json.loads((GAGGLE_LOGOS / "index.json").read_text())
     except (OSError, ValueError):
         return None
     name = index.get(" ".join(gaggle.split()).lower())
+    if name == "@updated":
+        return LOGO_UPDATED
     path = GAGGLE_LOGOS / name if name else None
     return path if path and path.is_file() else None
 

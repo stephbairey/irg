@@ -9,13 +9,18 @@
 // Usage:
 //   node scripts/set-gaggle-logo.mjs <slug> <path-to-image> [--has-name]
 //   node scripts/set-gaggle-logo.mjs <slug> --id <attachment-id> [--has-name]
+//   node scripts/set-gaggle-logo.mjs <slug> --historical
+//   node scripts/set-gaggle-logo.mjs <slug> --updated
 //   node scripts/set-gaggle-logo.mjs <slug> --clear
 //   node scripts/set-gaggle-logo.mjs <slug> --show
 //
 //   --id N       point at an image already in that subsite's media library.
 //   --has-name   the picture already contains the gaggle's name, so the
 //                theme hides the text beside it (header and footer).
-//   --clear      go back to the shared network mark (logo_id = 0).
+//   --historical show the built-in historical logo (the umbrella granny, the
+//                default). An uploaded picture stays in the media library.
+//   --updated    show the built-in updated logo (the marching granny).
+//   --clear      forget the uploaded picture and show the historical logo.
 //   --show       print the current logo setting and exit.
 //
 // Prereqs: `ssh nixihost-irg` works (see docs/HANDOFF.md). The image can be
@@ -34,14 +39,15 @@ if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
   process.exit(1);
 }
 const clear = rest.includes("--clear");
+const builtIn = rest.includes("--historical") ? "historical" : rest.includes("--updated") ? "updated" : "";
 const show = rest.includes("--show");
 const hasName = rest.includes("--has-name") ? 1 : 0;
 const idIdx = rest.indexOf("--id");
 const existingId = idIdx >= 0 ? Number(rest[idIdx + 1]) : 0;
 const imagePath = rest.find((a, i) => !a.startsWith("--") && (idIdx < 0 || i !== idIdx + 1));
 
-if (!clear && !show && !imagePath && !existingId) {
-  console.error("Give an image path, --id N, --clear or --show.");
+if (!clear && !show && !builtIn && !imagePath && !existingId) {
+  console.error("Give an image path, --id N, --historical, --updated, --clear or --show.");
   process.exit(1);
 }
 if (imagePath) {
@@ -73,23 +79,30 @@ function ssh(cmd, opts = {}) {
 // travels as base64 so the one-liner has no quotes for bash to trip on.
 function mergePhp(patch) {
   const b64 = Buffer.from(JSON.stringify(patch)).toString("base64");
-  return `'$o = get_option("tbl_options", []); if (!is_array($o)) $o = []; $o = array_merge($o, json_decode(base64_decode("${b64}"), true)); update_option("tbl_options", $o); echo json_encode(["logo_id"=>$o["logo_id"] ?? 0, "logo_has_name"=>$o["logo_has_name"] ?? 0]);'`;
+  return `'$o = get_option("tbl_options", []); if (!is_array($o)) $o = []; $o = array_merge($o, json_decode(base64_decode("${b64}"), true)); update_option("tbl_options", $o); echo json_encode(["logo_choice"=>$o["logo_choice"] ?? "", "logo_id"=>$o["logo_id"] ?? 0, "logo_has_name"=>$o["logo_has_name"] ?? 0]);'`;
 }
 
 function finish(attId) {
-  const out = ssh(`${WP} eval ${mergePhp({ logo_id: Number(attId), logo_has_name: hasName })}`);
+  const out = ssh(`${WP} eval ${mergePhp({ logo_choice: "custom", logo_id: Number(attId), logo_has_name: hasName })}`);
   console.log(`[SET] ${slug} attachment ${attId}${hasName ? " (logo includes name)" : ""} -> ${out}`);
   console.log(`Check: https://${URL}/`);
 }
 
 if (show) {
-  const out = ssh(`${WP} eval '$o = get_option("tbl_options", []); echo json_encode(["logo_id"=>$o["logo_id"] ?? 0, "logo_has_name"=>$o["logo_has_name"] ?? 0, "url"=>!empty($o["logo_id"]) ? wp_get_attachment_image_url((int)$o["logo_id"], "medium") : null]);'`);
+  const out = ssh(`${WP} eval '$o = get_option("tbl_options", []); echo json_encode(["logo_choice"=>function_exists("tbl_logo_choice") ? tbl_logo_choice() : ($o["logo_choice"] ?? ""), "logo_id"=>$o["logo_id"] ?? 0, "logo_has_name"=>$o["logo_has_name"] ?? 0, "url"=>!empty($o["logo_id"]) ? wp_get_attachment_image_url((int)$o["logo_id"], "medium") : null]);'`);
   console.log(out);
   process.exit(0);
 }
 
+if (builtIn) {
+  const out = ssh(`${WP} eval ${mergePhp({ logo_choice: builtIn })}`);
+  console.log(`[SET] ${slug} built-in ${builtIn} logo -> ${out}`);
+  console.log(`Check: https://${URL}/`);
+  process.exit(0);
+}
+
 if (clear) {
-  const out = ssh(`${WP} eval ${mergePhp({ logo_id: 0, logo_has_name: 0 })}`);
+  const out = ssh(`${WP} eval ${mergePhp({ logo_choice: "historical", logo_id: 0, logo_has_name: 0, footer_logo_id: 0 })}`);
   console.log(`[CLEAR] ${slug} -> ${out}`);
   console.log(`Check: https://${URL}/`);
   process.exit(0);
