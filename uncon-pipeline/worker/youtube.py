@@ -2,7 +2,7 @@
 
 Takes a submission's final.mp4 and report.json from the Drive archive, uploads
 the video to the IRG channel as PRIVATE, adds it to the playlist for its kind,
-sets the cover picture as the thumbnail if one was sent, and writes the link
+sets the title card as the thumbnail, and writes the link
 to the status sheet. Nothing here makes a video public, deletes a video or
 changes channel settings.
 
@@ -219,7 +219,7 @@ def video_body(submission_id: str, report: dict) -> dict:
 
 
 def _thumbnail(cover: Path, dest: Path) -> Path | None:
-    """The cover picture as a JPEG YouTube accepts, or None if unreadable."""
+    """The picture as a JPEG YouTube accepts (1280 wide, under 2 MB), or None."""
     from PIL import Image, ImageOps
 
     try:
@@ -262,7 +262,7 @@ def show(submission_id: str, drive=None) -> dict:
             "playlist": playlist_title(report["submission"]["kind"]),
             "already_on_youtube": ((final or {}).get("appProperties") or {}).get("unconYoutubeId"),
             "has_final": bool(final),
-            "has_cover": bool(file_info(submission_id, "cover", drive)),
+            "has_card": bool(file_info(submission_id, "card", drive)),
             "body": video_body(submission_id, report)}
 
 
@@ -316,19 +316,29 @@ def upload(submission_id: str, channel=None, drive=None, again: bool = False,
         if not channel.in_playlist(playlist, video_id):
             channel.add_to_playlist(playlist, video_id)
 
-        if action == "uploaded":
-            cover = fetch(submission_id, "cover", work, drive)
-            if cover:
-                jpeg = _thumbnail(cover, work / "thumbnail.jpg")
+        # The title card is the thumbnail. Set once, and again if the card
+        # is re-made; a failure here never fails the upload.
+        card = file_info(submission_id, "card", drive)
+        if card and (props.get("unconYoutubeThumb") != f"{video_id}:{card.get('md5Checksum')}"
+                     or action == "uploaded"):
+            jpeg = _thumbnail(fetch(submission_id, "card", work, drive), work / "thumbnail.jpg")
+            try:
                 if not jpeg:
-                    notes.append("cover picture could not be read; no thumbnail set")
+                    raise YouTubeError("the card could not be turned into a JPEG")
+                channel.set_thumbnail(video_id, jpeg)
+                mark(final["id"], {"unconYoutubeThumb": f"{video_id}:{card.get('md5Checksum')}"}, drive)
+                thumb = "set"
+            except QuotaError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                thumb = "failed"
+                if isinstance(e, HttpError) and e.resp.status == 403:
+                    notes.append("thumbnail not set: the channel is not allowed custom thumbnails "
+                                 "yet (verify it at youtube.com/verify, then run the upload again)")
                 else:
-                    try:
-                        channel.set_thumbnail(video_id, jpeg)
-                    except QuotaError:
-                        raise
-                    except Exception as e:  # noqa: BLE001 - a thumbnail must not fail the upload
-                        notes.append(f"thumbnail not set: {str(e)[:150]}")
+                    notes.append(f"thumbnail not set: {str(e)[:200]}")
+        else:
+            thumb = "unchanged" if card else "no card archived"
         if replaced:
             notes.append(f"replaces {watch_url(replaced)}; delete that one in YouTube Studio")
 
@@ -337,7 +347,7 @@ def upload(submission_id: str, channel=None, drive=None, again: bool = False,
             fields["claims"] = "; ".join(notes)
         status.update(submission_id, drive=drive, **fields)
         return {"submission": submission_id, "video_id": video_id,
-                "url": watch_url(video_id), "action": action, "notes": notes}
+                "url": watch_url(video_id), "action": action, "thumbnail": thumb, "notes": notes}
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

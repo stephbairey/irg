@@ -34,17 +34,17 @@ PRIVATE = {"submitter_name": "Private Person", "submitter_email": "private.perso
 class FakeArchive:
     """Stands in for the Drive archive of one or more submissions."""
 
-    def __init__(self, tmp: Path, sids=(SID,), cover=False, meta=None):
+    def __init__(self, tmp: Path, sids=(SID,), card=True, meta=None):
         self.tmp, self.files, self.marks = tmp, {}, []
         for sid in sids:
             m = {**(meta or META)}
             report = {"submission": m, "youtube": youtube_text({**m, **PRIVATE})}
             self.files[(sid, "report")] = json.dumps(report).encode()
             self.files[(sid, "final")] = b"video bytes " + sid.encode()
-            if cover:
+            if card:
                 p = tmp / "c.png"
-                Image.new("RGB", (3000, 2000), "purple").save(p)
-                self.files[(sid, "cover")] = p.read_bytes()
+                Image.new("RGB", (1920, 1080), "purple").save(p)
+                self.files[(sid, "card")] = p.read_bytes()
         self.props = {k: {} for k in self.files}
         self.md5 = {k: "md5-1" for k in self.files}
 
@@ -62,7 +62,7 @@ class FakeArchive:
     def fetch(self, sid, role, dest, svc=None):
         if (sid, role) not in self.files:
             return None
-        p = Path(dest) / {"report": "report.json", "final": "final.mp4", "cover": "cover.png"}[role]
+        p = Path(dest) / {"report": "report.json", "final": "final.mp4", "card": "card.png"}[role]
         p.write_bytes(self.files[(sid, role)])
         return p
 
@@ -142,13 +142,13 @@ def test_body(tmp):
 
 
 def test_upload_and_repeat(tmp):
-    arch, sheet = setup(tmp, cover=True)
+    arch, sheet = setup(tmp)
     ch = FakeChannel()
     first = youtube.upload(SID, ch, drive=object())
     assert first["action"] == "uploaded" and first["video_id"] == "vid1"
     assert ch.inserted[0]["bytes"] == arch.files[(SID, "final")]
     assert ch.playlist_items == [("PLshow", "vid1")]
-    assert len(ch.thumbs) == 1 and ch.thumbs[0][1] <= youtube.THUMB_MAX and max(ch.thumbs[0][2]) == 1280
+    assert len(ch.thumbs) == 1 and ch.thumbs[0][1] <= youtube.THUMB_MAX and ch.thumbs[0][2] == (1280, 720)
     assert sheet.data[SID]["status"] == "uploaded"
     assert sheet.data[SID]["youtube_url"] == "https://youtu.be/vid1"
     assert arch.marks[0] == {"unconYoutubeState": "uploading"}, "must be marked before the upload starts"
@@ -156,6 +156,11 @@ def test_upload_and_repeat(tmp):
     second = youtube.upload(SID, ch, drive=object())
     assert second["action"] == "already uploaded" and second["video_id"] == "vid1"
     assert len(ch.inserted) == 1 and len(ch.playlist_items) == 1 and len(ch.thumbs) == 1
+    assert second["thumbnail"] == "unchanged"
+
+    arch.md5[(SID, "card")] = "md5-new-card"  # card re-made: thumbnail follows, video does not
+    third = youtube.upload(SID, ch, drive=object())
+    assert third["thumbnail"] == "set" and len(ch.thumbs) == 2 and len(ch.inserted) == 1
 
 
 def test_crash_after_insert(tmp):
