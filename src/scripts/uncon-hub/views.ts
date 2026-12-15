@@ -1,15 +1,15 @@
 // What each tab shows. Every function returns HTML; main.ts wires the clicks
 // through data-act attributes.
 
-import { GAGGLE_STATUS, MEMORIAL_STATUS, NOMINATION_STATUS } from "./forms";
+import { GAGGLE_STATUS, MEMORIAL_STATUS, NOMINATION_STATUS, SESSION_KIND, SESSION_STATUS } from "./forms";
 import {
-  type Row, D, S, UNCON_DAY, ago, byId, committee, daysUntil, dueText, esc, fmtDate, person, personName,
+  type Row, D, S, bothZones, clock, UNCON_DAY, ago, byId, committee, daysUntil, dueText, esc, fmtDate, person, personName,
   richText, sortTasks, sortedCommittees, sortedPeople, sourceText, today,
 } from "./core";
 
 export const TABS: [string, string][] = [
   ["home", "Home"], ["committees", "Sub-committees"], ["meetings", "Meetings"],
-  ["trackers", "Trackers"], ["past", "Past UnCons"], ["people", "People"],
+  ["schedule", "Schedule"], ["trackers", "Trackers"], ["past", "Past UnCons"], ["people", "People"],
 ];
 
 const preset = (p: Row) => esc(JSON.stringify(p));
@@ -176,6 +176,65 @@ function meetings(): string {
   </div>`;
 }
 
+// ---------------------------------------------------------------- Schedule
+
+const mins = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+const lengthText = (n: number) => (n < 60 ? `${n} min` : `${Math.floor(n / 60)} hr${n % 60 ? ` ${n % 60} min` : ""}`);
+
+function sessionRow(x: Row, day: Row[]): string {
+  // Two things in the same Zoom room at the same time is a mistake; in different rooms it is a choice.
+  const clash = x.start && x.minutes ? day.filter((o) => o.id !== x.id && o.start && o.minutes &&
+    o.room.trim().toLowerCase() === x.room.trim().toLowerCase() &&
+    mins(o.start) < mins(x.start) + x.minutes && mins(x.start) < mins(o.start) + o.minutes) : [];
+  const beside = x.start && x.minutes ? day.filter((o) => o.id !== x.id && o.start && o.minutes && !clash.includes(o) &&
+    mins(o.start) < mins(x.start) + x.minutes && mins(x.start) < mins(o.start) + o.minutes) : [];
+  const meta = [
+    `<span class="hub-tag">${esc(SESSION_KIND[x.kind] ?? x.kind)}</span>`,
+    `<span class="hub-tag${x.status === "confirmed" ? " firm" : x.status === "idea" ? " zoom" : ""}">${esc(SESSION_STATUS[x.status] ?? x.status)}</span>`,
+    x.host ? `<span>Led by ${esc(x.host)}</span>` : `<span>Nobody leading yet</span>`,
+    x.room ? `<span>${esc(x.room)}</span>` : "",
+    committee(x.committee_id) ? `<span>${esc(committee(x.committee_id)!.name)}</span>` : "",
+    beside.length ? `<span>At the same time as ${beside.map((o) => esc(o.title)).join(", ")}</span>` : "",
+    clash.length ? `<span class="hub-late">Same room and time as ${clash.map((o) => esc(o.title)).join(", ")}</span>` : "",
+  ].filter(Boolean);
+  return `<div class="hub-sess ${x.status}">
+    <div class="hub-sess-time">${x.start ? `${clock(x.start)} Pacific<small>${clock(x.start, 3)} Eastern${x.minutes ? `, ${lengthText(x.minutes)}` : ""}</small>` : `Time not set${x.minutes ? `<small>${lengthText(x.minutes)}</small>` : ""}`}</div>
+    <div>
+      <div class="hub-sess-title">${esc(x.title)}</div>
+      <div class="hub-item-meta">${meta.join("")}${changeBtn("sessions", x.id)}</div>
+      ${x.notes ? richText(x.notes, "sessions", x.id, "notes") : ""}
+    </div>
+  </div>`;
+}
+
+function schedule(): string {
+  const all = [...D().sessions].sort((a, b) => a.day.localeCompare(b.day) || (a.start || "99").localeCompare(b.start || "99") || a.id - b.id);
+  // Always show the first three days; later ones appear once something is on them.
+  const days = [...new Set([0, 1, 2].map((n) => {
+    const d = new Date(`${UNCON_DAY}T12:00:00`);
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }).concat(all.map((x) => x.day)))].sort();
+  const firm = all.filter((x) => x.status === "confirmed").length;
+  return `<section class="hub-card tint" style="margin-bottom:22px">
+    <h2>The shape of the days</h2>
+    <p class="hub-sub">Roughly three things a day: a workshop, something social, and show and tell. Times are typed in Pacific; Eastern is shown beside them.</p>
+    <div class="hub-item-meta"><span><strong>${all.length}</strong> ${all.length === 1 ? "session" : "sessions"} on the board</span><span><strong>${firm}</strong> confirmed</span><span><strong>${
+      all.filter((x) => !x.host).length}</strong> with nobody leading yet</span></div>
+    <div class="hub-row-actions">${addBtn("sessions", "Add a session")}</div>
+  </section>
+  <div class="hub-grid">${days.map((day) => {
+    const list = all.filter((x) => x.day === day);
+    const n = Math.round((new Date(`${day}T12:00:00`).getTime() - new Date(`${UNCON_DAY}T12:00:00`).getTime()) / 86400000) + 1;
+    return `<section class="hub-card">
+      <h2>${fmtDate(day, true)}</h2>
+      <p class="hub-sub">${n >= 1 ? `Day ${n}` : "Before the UnCon"}${list.length ? `, ${lengthText(list.reduce((t, x) => t + (x.minutes || 0), 0))} in all` : ""}</p>
+      ${list.length ? list.map((x) => sessionRow(x, list)).join("") : `<p class="hub-empty">Nothing on this day yet.</p>`}
+      <div class="hub-row-actions">${addBtn("sessions", "Add to this day", { day }, false)}</div>
+    </section>`;
+  }).join("")}</div>`;
+}
+
 // ---------------------------------------------------------------- Trackers
 
 const VIDEO_KIND: Record<string, string> = { show_and_tell: "Show and Tell", memorial: "Memorial", speaker: "Speaker", workshop: "Workshop" };
@@ -328,6 +387,7 @@ export function view(): string {
   switch (S.tab) {
     case "committees": return committees();
     case "meetings": return meetings();
+    case "schedule": return schedule();
     case "trackers": return trackers();
     case "past": return past();
     case "people": return people();

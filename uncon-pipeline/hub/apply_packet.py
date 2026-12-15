@@ -185,6 +185,17 @@ def apply(pk: dict, via: str, actor_name: str, dry: bool) -> dict:
                     d = write("memorial", "update", ref, id=old[0]["id"], base=old[0]["updated_at"], values=values)
                 else:
                     d = write("memorial", "create", ref, values=values)
+            elif typ == "session":
+                old = [x for x in st["sessions"] if x["title"].lower() == it["title"].lower() and x["day"] == it.get("day")]
+                values = {k: it[k] for k in ("title", "day", "start", "kind", "host", "room", "status", "notes") if k in it}
+                if it.get("minutes"):
+                    values["minutes"] = int(it["minutes"])
+                if "committee" in it:
+                    values["committee_id"] = committee(it["committee"])
+                if old:
+                    d = write("sessions", "update", ref, id=old[0]["id"], base=old[0]["updated_at"], values=values)
+                else:
+                    d = write("sessions", "create", ref, values=values)
             elif typ == "lesson":
                 doc = None
                 if it.get("document"):

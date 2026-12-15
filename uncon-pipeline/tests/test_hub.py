@@ -216,6 +216,18 @@ check("the same reference is applied only once",
 s, d = item("create", "decisions", nora, text="Browser cannot label", via="sneaky", ref="CA-2026-12-15-A-02")
 check("a browser session cannot use via or ref", s == 200 and d["item"]["updated_by"] == "Nora" and not d.get("skipped"), f"{s} {d}")
 
+# --- schedule ---
+s, d = item("create", "sessions", nora, title="Opening circle", day="2027-06-18", start="16:00", minutes=60,
+            kind="social", status="planned", room="Main room", notes="@JoW lead the opening song")
+check("session created, and its notes can tag a to-do",
+      s == 200 and d["item"]["start"] == "16:00" and len(d["made"]) == 1, f"{s} {d}")
+s, d = item("create", "sessions", nora, title="Bad time", day="2027-06-18", start="4pm")
+check("bad time refused", s == 400, f"{s} {d}")
+s, d = item("create", "sessions", nora, title="No day")
+check("session without a day refused", s == 400, f"{s} {d}")
+s, d = item("create", "sessions", nora, title="Bad kind", day="2027-06-18", kind="party")
+check("bad session kind refused", s == 400, f"{s} {d}")
+
 # --- trackers ---
 s, d = item("create", "nominations", nora, nominee="A Fine Woman", gaggle="Ottawa", status="bio_requested",
             notes="@JoW ask Ottawa for the bio")

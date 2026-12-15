@@ -11,7 +11,7 @@ type Option = [value: string | number, label: string];
 interface Field {
   name: string;
   label: string;
-  type: "text" | "area" | "date" | "select" | "checks" | "number" | "url";
+  type: "text" | "area" | "date" | "time" | "select" | "checks" | "number" | "url";
   hint?: string;
   req?: boolean;
   tag?: boolean; // @names here make to-dos
@@ -45,7 +45,32 @@ export const GAGGLE_STATUS: Record<string, string> = {
   not_coming: "Not coming", no_contact: "No contact found",
 };
 
+export const SESSION_KIND: Record<string, string> = {
+  workshop: "Workshop", social: "Social", show_and_tell: "Show and Tell", memorial: "Memorial", speaker: "Speaker",
+  plenary: "Plenary", business: "Business", training: "Zoom practice", other: "Something else",
+};
+export const SESSION_STATUS: Record<string, string> = { idea: "Just an idea", planned: "Planned", confirmed: "Confirmed" };
+
 export const FORMS: Record<string, Form> = {
+  sessions: {
+    table: "sessions", noun: "session", canRemove: true,
+    defaults: () => ({ day: "2027-06-18", minutes: 60, kind: "workshop", status: "idea", room: "Main room" }),
+    fields: [
+      { name: "title", label: "What it is", type: "text", req: true },
+      { name: "kind", label: "Kind", type: "select", options: () => Object.entries(SESSION_KIND) },
+      { name: "day", label: "Day", type: "date", req: true },
+      { name: "start", label: "Starts (Pacific time)", type: "time", hint: "Type the Pacific time. The page shows Eastern beside it." },
+      {
+        name: "minutes", label: "How long", type: "select",
+        options: () => [15, 30, 45, 60, 75, 90, 120, 180].map((n) => [n, n < 60 ? `${n} minutes` : n === 60 ? "1 hour" : `${n / 60} hours`.replace(".5", " and a half").replace(".25", " and a quarter")]),
+      },
+      { name: "host", label: "Who leads it", type: "text", hint: "A granny, a gaggle or a guest." },
+      { name: "room", label: "Zoom room", type: "text", list: () => ["Main room", "Breakout 1", "Breakout 2", "Breakout 3"] },
+      { name: "status", label: "How firm", type: "select", options: () => Object.entries(SESSION_STATUS) },
+      { name: "committee_id", label: "Sub-committee", type: "select", options: committeeOptions, blank: "Whole committee" },
+      { name: "notes", label: "Notes", type: "area", rows: 4, tag: true, hint: TAG_HINT },
+    ],
+  },
   tasks: {
     table: "tasks", noun: "to-do", canRemove: true,
     fields: [

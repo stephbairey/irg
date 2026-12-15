@@ -62,6 +62,11 @@ const SCHEMA = [
      status TEXT NOT NULL DEFAULT 'name_only', notes TEXT NOT NULL DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS gaggles (${COMMON}, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'unknown',
      note TEXT NOT NULL DEFAULT '')`,
+  // Start times are Pacific wall-clock time; the page shows Eastern beside it.
+  `CREATE TABLE IF NOT EXISTS sessions (${COMMON}, day TEXT NOT NULL, start TEXT NOT NULL DEFAULT '',
+     minutes INTEGER, kind TEXT NOT NULL DEFAULT 'other', title TEXT NOT NULL, host TEXT NOT NULL DEFAULT '',
+     room TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'idea', committee_id INTEGER,
+     notes TEXT NOT NULL DEFAULT '')`,
   // Fed by the video worker, never edited by hand. One row per submission.
   `CREATE TABLE IF NOT EXISTS videos (${COMMON}, sid TEXT NOT NULL UNIQUE, kind TEXT NOT NULL DEFAULT '',
      gaggle TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '',
@@ -115,6 +120,7 @@ type Field =
   | { k: "ref"; table: string }
   | { k: "ids" } // JSON list of people ids
   | { k: "date"; req?: boolean }
+  | { k: "time" }
   | { k: "bool" }
   | { k: "int"; min: number; max: number }
   | { k: "enum"; opts: string[] }
@@ -179,6 +185,18 @@ export const TABLES: Record<string, Record<string, Field>> = {
     status: { k: "enum", opts: ["unknown", "contacted", "replied", "coming", "not_coming", "no_contact"] },
     note: { k: "text", max: 300 },
   },
+  sessions: {
+    day: { k: "date", req: true },
+    start: { k: "time" },
+    minutes: { k: "int", min: 5, max: 720 },
+    kind: { k: "enum", opts: ["workshop", "social", "show_and_tell", "memorial", "speaker", "plenary", "business", "training", "other"] },
+    title: { k: "text", max: 200, req: true },
+    host: { k: "text", max: 160 },
+    room: { k: "text", max: 80 },
+    status: { k: "enum", opts: ["idea", "planned", "confirmed"] },
+    committee_id: { k: "ref", table: "committees" },
+    notes: { k: "text", max: 3000, ml: true, tag: true },
+  },
   documents: {
     title: { k: "text", max: 200, req: true },
     year: { k: "int", min: 1987, max: 2100 },
@@ -192,7 +210,7 @@ export const READ_TABLES = [...Object.keys(TABLES), "videos", "mentions"];
 const LABEL: Record<string, string> = {
   people: "person", committees: "sub-committee", tasks: "to-do", meetings: "meeting",
   decisions: "decision", lessons: "lesson", documents: "document",
-  nominations: "nomination", memorial: "memorial entry", gaggles: "gaggle",
+  nominations: "nomination", memorial: "memorial entry", gaggles: "gaggle", sessions: "session",
 };
 
 type Checked = { v: unknown } | { error: string };
@@ -226,6 +244,10 @@ async function check(db: D1Like, name: string, f: Field, value: unknown): Promis
       if (!v) return f.req ? { error: "Please choose a date." } : { v: "" };
       return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))
         ? { v } : { error: "That date doesn't look right." };
+    }
+    case "time": {
+      const v = clean(value, 5);
+      return !v || /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? { v } : { error: "That time doesn't look right." };
     }
     case "bool":
       return { v: value === true || value === 1 ? 1 : 0 };

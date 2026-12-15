@@ -17,6 +17,7 @@ export interface Data {
   memorial: Row[];
   gaggles: Row[];
   videos: Row[];
+  sessions: Row[];
   mentions: Row[];
   log: Row[];
 }
@@ -142,6 +143,15 @@ export function dueText(t: Row): string {
   return `due ${fmtDate(t.due)}`;
 }
 
+/** "10:00 AM Pacific / 1:00 PM Eastern" from a Pacific "HH:MM". Both zones keep the same 3-hour gap all year. */
+export function clock(hhmm: string, shift = 0): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  const total = ((h + shift) * 60 + m + 1440) % 1440;
+  const hh = Math.floor(total / 60);
+  return `${hh % 12 || 12}${total % 60 ? ":" + String(total % 60).padStart(2, "0") : ""} ${hh < 12 ? "AM" : "PM"}`;
+}
+export const bothZones = (hhmm: string) => (hhmm ? `${clock(hhmm)} Pacific / ${clock(hhmm, 3)} Eastern` : "Time not set");
+
 export function ago(ts: number): string {
   const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
   if (mins < 1) return "just now";
@@ -161,6 +171,10 @@ export function sourceText(t: Row): string {
   if (t.src_table === "committees") return "from the sub-committee notes";
   if (t.src_table === "decisions") return "from a decision";
   if (t.src_table === "lessons") return "from a lesson";
+  if (t.src_table === "sessions") {
+    const x = byId("sessions", t.src_id);
+    return x ? `from the session "${x.title}"` : "from a session";
+  }
   if (t.src_table === "nominations") return "from a nomination's notes";
   if (t.src_table === "memorial") return "from a memorial entry's notes";
   return "";
