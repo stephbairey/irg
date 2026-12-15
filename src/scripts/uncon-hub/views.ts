@@ -1,7 +1,7 @@
 // What each tab shows. Every function returns HTML; main.ts wires the clicks
 // through data-act attributes.
 
-import { GAGGLE_STATUS, MEMORIAL_STATUS, NOMINATION_STATUS, SESSION_KIND, SESSION_STATUS } from "./forms";
+import { GAGGLE_STATUS, MEMORIAL_STATUS, NOMINATION_STATUS, SESSION_KIND, SESSION_STATUS, VOLUNTEER_STATUS } from "./forms";
 import {
   type Row, D, S, bothZones, clock, UNCON_DAY, ago, byId, committee, daysUntil, dueText, esc, fmtDate, person, personName,
   richText, sortTasks, sortedCommittees, sortedPeople, sourceText, today,
@@ -10,6 +10,7 @@ import {
 export const TABS: [string, string][] = [
   ["home", "Home"], ["committees", "Sub-committees"], ["meetings", "Meetings"],
   ["schedule", "Schedule"], ["trackers", "Trackers"], ["past", "Past UnCons"], ["people", "People"],
+  ["links", "Links"],
 ];
 
 const preset = (p: Row) => esc(JSON.stringify(p));
@@ -94,41 +95,105 @@ function home(): string {
 
 // ---------------------------------------------------------------- Sub-committees
 
-function committeeCard(c: Row): string {
+function committeeTile(c: Row | null): string {
   const d = D();
-  const members = (c.members as number[]).map(person).filter(Boolean) as Row[];
-  const tasks = d.tasks.filter((t) => t.committee_id === c.id);
-  const lessons = d.lessons.filter((l) => l.committee_id === c.id);
-  return `<section class="hub-card" id="hub-c-${c.id}">
-    <h2>${esc(c.name)}</h2>
+  const tasks = d.tasks.filter((t) => (c ? t.committee_id === c.id : !committee(t.committee_id)) && !t.done);
+  const late = tasks.filter((t) => t.due && daysUntil(t.due) < 0).length;
+  const members = c ? (c.members as number[]).map(person).filter(Boolean) as Row[] : [];
+  const next = sortTasks(tasks).find((t) => t.due);
+  return `<section class="hub-card${c ? "" : " tint"}"><a class="hub-open" href="#committees/${c ? c.id : "general"}">
+    <h2>${esc(c ? c.name : "General")}</h2>
+    <p class="hub-sub">${esc(c ? c.blurb : "To-dos for the whole committee, and ones tagged in meeting notes.")}</p>
+    ${c ? `<div class="hub-people">${members.length
+      ? members.map((p) => `<span class="hub-pill">${esc(p.name)}</span>`).join("")
+      : `<span class="hub-empty">${/whole committee/i.test(c.blurb) ? "Everyone" : "Nobody on it yet."}</span>`}</div>` : ""}
+    <div class="hub-item-meta" style="margin-top:10px">
+      <span><strong>${tasks.length}</strong> open ${tasks.length === 1 ? "to-do" : "to-dos"}</span>
+      ${late ? `<span class="hub-late">${late} overdue</span>` : ""}
+      ${next ? `<span>next due ${fmtDate(next.due)}</span>` : ""}
+    </div>
+    <div class="hub-row-actions"><span class="hub-btn solid">Open this page</span></div>
+  </a></section>`;
+}
+
+/** One sub-committee's own page: everything that belongs to it, in one place. */
+function committeePage(c: Row | null): string {
+  const d = D();
+  const mine = (r: Row) => (c ? r.committee_id === c.id : !committee(r.committee_id));
+  const members = c ? (c.members as number[]).map(person).filter(Boolean) as Row[] : [];
+  const tasks = d.tasks.filter(mine);
+  const lessons = c ? d.lessons.filter(mine) : [];
+  const decided = c ? [...d.decisions].filter(mine).sort((a, b) => (b.date || "").localeCompare(a.date || "")) : [];
+  const asks = c ? d.questions.filter((q) => mine(q) && q.status !== "settled") : [];
+  const sess = c ? [...d.sessions].filter(mine).sort((a, b) => a.day.localeCompare(b.day) || a.start.localeCompare(b.start)) : [];
+  const back = `<a class="hub-back" href="#committees">&larr; All sub-committees</a>`;
+  if (!c) {
+    return `${back}<section class="hub-card tint">
+      <h2>General</h2>
+      <p class="hub-sub">To-dos for the whole committee, and ones tagged in meeting notes.</p>
+      ${taskBlock("general", tasks, { owner: true }, "No general to-dos.")}
+      <div class="hub-row-actions">${addBtn("tasks", "Add a to-do")}</div>
+    </section>`;
+  }
+  return `${back}
+  <section class="hub-card tint" style="margin-bottom:22px">
+    <h2 style="font-size:36px">${esc(c.name)}</h2>
     ${c.blurb ? `<p class="hub-sub">${esc(c.blurb)}</p>` : ""}
     <div class="hub-people">${members.length
       ? members.map((p) => `<span class="hub-pill">${esc(p.name)}</span>`).join("")
-      : `<span class="hub-empty">Nobody on it yet.</span>`}</div>
-    <h3>To-dos</h3>
-    ${taskBlock(`c${c.id}`, tasks, { owner: true }, "No to-dos yet.")}
-    <h3>Notes</h3>
-    ${c.notes ? richText(c.notes, "committees", c.id, "notes") : `<p class="hub-empty">No notes yet.</p>`}
-    ${lessons.length ? details(`les-${c.id}`, `Lessons from past UnCons (${lessons.length})`,
-      `<ul class="hub-list">${lessons.map((l) => `<li class="hub-item">${richText(l.text, "lessons", l.id, "text")}</li>`).join("")}</ul>`) : ""}
-    <div class="hub-row-actions">
-      ${addBtn("tasks", "Add a to-do", { committee_id: c.id })}
-      <button type="button" class="hub-btn" data-act="notes" data-id="${c.id}">${c.notes ? "Edit notes" : "Write notes"}</button>
-      <button type="button" class="hub-btn" data-act="edit" data-table="committees" data-id="${c.id}">Who's on it</button>
+      : `<span class="hub-empty">${/whole committee/i.test(c.blurb) ? "Everyone" : "Nobody on it yet."}</span>`}</div>
+    <div class="hub-row-actions"><button type="button" class="hub-btn" data-act="edit" data-table="committees" data-id="${c.id}">Change who's on it</button></div>
+  </section>
+  <div class="hub-grid two">
+    <div class="hub-grid">
+      <section class="hub-card">
+        <h2>To-dos</h2>
+        ${taskBlock(`c${c.id}`, tasks, { owner: true }, "No to-dos yet.")}
+        <div class="hub-row-actions">${addBtn("tasks", "Add a to-do", { committee_id: c.id })}</div>
+      </section>
+      <section class="hub-card">
+        <h2>Still to settle</h2>
+        ${asks.length ? `<ul class="hub-list">${asks.map((q) => `<li class="hub-item">${richText(q.text, "questions", q.id, "text")}
+          <div class="hub-item-meta"><span>${q.kind === "parking" ? "Parking lot" : "Open question"}</span>${changeBtn("questions", q.id)}</div></li>`).join("")}</ul>`
+          : `<p class="hub-empty">Nothing hanging for this group.</p>`}
+        <div class="hub-row-actions">${addBtn("questions", "Add a question", { kind: "open", committee_id: c.id }, false)}</div>
+      </section>
+      <section class="hub-card">
+        <h2>What we've decided</h2>
+        ${decided.length ? `<ul class="hub-list">${decided.map(decisionItem).join("")}</ul>` : `<p class="hub-empty">No decisions for this group yet.</p>`}
+        <div class="hub-row-actions">${addBtn("decisions", "Record a decision", { committee_id: c.id }, false)}</div>
+      </section>
     </div>
-  </section>`;
+    <div class="hub-grid">
+      <section class="hub-card">
+        <h2>Notes</h2>
+        ${c.notes ? richText(c.notes, "committees", c.id, "notes") : `<p class="hub-empty">No notes yet.</p>`}
+        <div class="hub-row-actions"><button type="button" class="hub-btn" data-act="notes" data-id="${c.id}">${c.notes ? "Edit notes" : "Write notes"}</button></div>
+      </section>
+      <section class="hub-card">
+        <h2>On the schedule</h2>
+        ${sess.length ? sess.map((x) => `<div class="hub-sess ${x.status}"><div class="hub-sess-time">${fmtDate(x.day)}<small>${x.start ? bothZones(x.start) : "Time not set"}</small></div>
+          <div><div class="hub-sess-title">${esc(x.title)}</div><div class="hub-item-meta"><span>${esc(SESSION_STATUS[x.status] ?? x.status)}</span>${changeBtn("sessions", x.id)}</div></div></div>`).join("")
+          : `<p class="hub-empty">Nothing of ours on the schedule yet.</p>`}
+        <div class="hub-row-actions">${addBtn("sessions", "Add a session", { committee_id: c.id }, false)}</div>
+      </section>
+      ${lessons.length ? `<section class="hub-card">
+        <h2>Lessons from past UnCons</h2>
+        <ul class="hub-list">${lessons.map(lessonItem).join("")}</ul>
+      </section>` : ""}
+    </div>
+  </div>`;
 }
 
 function committees(): string {
-  const general = D().tasks.filter((t) => !committee(t.committee_id));
+  if (S.sub === "general") return committeePage(null);
+  if (S.sub) {
+    const c = committee(Number(S.sub));
+    if (c) return committeePage(c);
+  }
   return `<div class="hub-grid two">
-    ${sortedCommittees().map(committeeCard).join("")}
-    <section class="hub-card tint">
-      <h2>General</h2>
-      <p class="hub-sub">To-dos for the whole committee, and ones tagged in meeting notes.</p>
-      ${taskBlock("general", general, { owner: true }, "No general to-dos.")}
-      <div class="hub-row-actions">${addBtn("tasks", "Add a to-do")}</div>
-    </section>
+    ${sortedCommittees().map(committeeTile).join("")}
+    ${committeeTile(null)}
   </div>
   <div class="hub-row-actions">${addBtn("committees", "Add a sub-committee", { sort: D().committees.length }, false)}</div>`;
 }
@@ -282,6 +347,7 @@ function trackers(): string {
   const noms = [...d.nominations].sort((a, b) => a.nominee.localeCompare(b.nominee));
   const mem = [...d.memorial].sort((a, b) => a.gaggle.localeCompare(b.gaggle) || a.name.localeCompare(b.name));
   const vids = [...d.videos].sort((a, b) => b.received.localeCompare(a.received));
+  const vols = [...d.volunteers].sort((a, b) => a.name.localeCompare(b.name));
   const all = [...d.gaggles].sort((a, b) => a.name.localeCompare(b.name));
   const f = S.gaggleFilter;
   const shown = all.filter((g) => f === "all" || g.status === f);
@@ -322,6 +388,17 @@ function trackers(): string {
       <td>${esc(MEMORIAL_STATUS[m.status] ?? m.status)}</td><td>${changeBtn("memorial", m.id)}</td></tr>`))
       : `<p class="hub-empty">No names entered yet.</p>`}
     <div class="hub-row-actions">${addBtn("memorial", "Add a name")}</div>
+  </section>
+
+  <section class="hub-card">
+    <h2>Grannies who offered to help</h2>
+    <p class="hub-sub">Potential volunteers, and where each conversation stands.</p>
+    ${vols.length ? `<div class="hub-item-meta" style="margin-bottom:10px">${tally(vols, VOLUNTEER_STATUS)}</div>` + table(["Name", "Gaggle", "Offered to", "Where it stands", ""], vols.map((v) => `<tr>
+      <td><strong>${esc(v.name)}</strong>${v.email ? `<br><a class="hub-a" href="mailto:${esc(v.email)}">${esc(v.email)}</a>` : ""}</td>
+      <td>${esc(v.gaggle)}</td><td><p class="hub-text">${esc(v.offered)}</p>${v.notes ? richText(v.notes, "volunteers", v.id, "notes") : ""}</td>
+      <td>${esc(VOLUNTEER_STATUS[v.status] ?? v.status)}</td><td>${changeBtn("volunteers", v.id)}</td></tr>`))
+      : `<p class="hub-empty">No volunteers listed yet.</p>`}
+    <div class="hub-row-actions">${addBtn("volunteers", "Add a volunteer")}</div>
   </section>
 
   <section class="hub-card">
@@ -408,6 +485,21 @@ function people(): string {
   </section>`;
 }
 
+// ---------------------------------------------------------------- Links
+
+function links(): string {
+  const rows = [...D().links].sort((a, b) => a.sort - b.sort || a.id - b.id);
+  return `<section class="hub-card">
+    <h2>Useful links</h2>
+    <p class="hub-sub">The places we keep going back to. Each opens in a new tab.</p>
+    ${rows.length ? `<ul class="hub-linklist">${rows.map((l) => `<li>
+      <a class="big" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)}</a>
+      ${l.about ? `<span>${esc(l.about)}</span>` : ""}
+      <div class="hub-item-meta">${changeBtn("links", l.id)}</div></li>`).join("")}</ul>` : `<p class="hub-empty">No links yet.</p>`}
+    <div class="hub-row-actions">${addBtn("links", "Add a link", { sort: rows.length }, false)}</div>
+  </section>`;
+}
+
 export function view(): string {
   switch (S.tab) {
     case "committees": return committees();
@@ -416,6 +508,7 @@ export function view(): string {
     case "trackers": return trackers();
     case "past": return past();
     case "people": return people();
+    case "links": return links();
     default: return home();
   }
 }

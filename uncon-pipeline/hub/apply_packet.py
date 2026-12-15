@@ -166,9 +166,20 @@ def apply(pk: dict, via: str, actor_name: str, dry: bool) -> dict:
                 else:
                     d = write("documents", "create", ref, values=values)
             elif typ == "gaggle":
-                g = one([x for x in st["gaggles"] if x["name"].lower() == it["name"].lower()], f"gaggle {it['name']!r}")
                 values = {k: it[k] for k in ("status", "note") if k in it}
-                d = write("gaggles", "update", ref, id=g["id"], base=g["updated_at"], values=values)
+                found = [x for x in st["gaggles"] if x["name"].lower() == it["name"].lower()]
+                if not found and it.get("add") == "yes":  # a gaggle the site's directory does not list
+                    d = write("gaggles", "create", ref, values={"name": it["name"], **values})
+                else:
+                    g = one(found, f"gaggle {it['name']!r}")
+                    d = write("gaggles", "update", ref, id=g["id"], base=g["updated_at"], values=values)
+            elif typ == "volunteer":
+                old = [x for x in st["volunteers"] if x["name"].lower() == it["name"].lower()]
+                values = {k: it[k] for k in ("name", "email", "gaggle", "offered", "status", "notes") if k in it}
+                if old:
+                    d = write("volunteers", "update", ref, id=old[0]["id"], base=old[0]["updated_at"], values=values)
+                else:
+                    d = write("volunteers", "create", ref, values=values)
             elif typ == "nomination":
                 old = [x for x in st["nominations"] if x["nominee"].lower() == it["nominee"].lower()]
                 values = {k: it[k] for k in ("nominee", "gaggle", "status", "bio", "notes") if k in it}

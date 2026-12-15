@@ -237,6 +237,16 @@ check("question settled with its answer", s == 200 and d["item"]["answer"].start
 s, d = item("create", "questions", nora, text="Movie nights", kind="garage")
 check("bad question kind refused", s == 400, f"{s} {d}")
 
+# --- volunteers and links ---
+s, d = item("create", "volunteers", nora, name="Willing Granny", email="willing@example.org", gaggle="Calgary", offered="Spreadsheets")
+check("volunteer created, answered by default", s == 200 and d["item"]["status"] == "answered", f"{s} {d}")
+s, d = item("create", "volunteers", nora, name="X", status="maybe")
+check("bad volunteer status refused", s == 400, f"{s} {d}")
+s, d = item("create", "links", nora, title="Zoom", url="https://example.org/j/1?pwd=abc", about="Same every time")
+check("link created with its address intact", s == 200 and d["item"]["url"].endswith("?pwd=abc"), f"{s} {d}")
+s, d = item("create", "links", nora, title="Bad", url="javascript:alert(1)")
+check("non-web link on the links page refused", s == 400, f"{s} {d}")
+
 # --- trackers ---
 s, d = item("create", "nominations", nora, nominee="A Fine Woman", gaggle="Ottawa", status="bio_requested",
             notes="@JoW ask Ottawa for the bio")

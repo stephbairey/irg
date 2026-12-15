@@ -62,6 +62,12 @@ const SCHEMA = [
      status TEXT NOT NULL DEFAULT 'name_only', notes TEXT NOT NULL DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS gaggles (${COMMON}, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'unknown',
      note TEXT NOT NULL DEFAULT '')`,
+  // Grannies who offered to help. Committee-only, so it may hold an email address.
+  `CREATE TABLE IF NOT EXISTS volunteers (${COMMON}, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '',
+     gaggle TEXT NOT NULL DEFAULT '', offered TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'answered',
+     notes TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE IF NOT EXISTS links (${COMMON}, title TEXT NOT NULL, url TEXT NOT NULL, about TEXT NOT NULL DEFAULT '',
+     sort INTEGER NOT NULL DEFAULT 0)`,
   // Open questions and parking-lot ideas: things said aloud that are nobody's job yet.
   `CREATE TABLE IF NOT EXISTS questions (${COMMON}, text TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'open',
      status TEXT NOT NULL DEFAULT 'open', answer TEXT NOT NULL DEFAULT '', committee_id INTEGER)`,
@@ -188,6 +194,20 @@ export const TABLES: Record<string, Record<string, Field>> = {
     status: { k: "enum", opts: ["unknown", "contacted", "replied", "coming", "not_coming", "no_contact"] },
     note: { k: "text", max: 300 },
   },
+  volunteers: {
+    name: { k: "text", max: 120, req: true },
+    email: { k: "text", max: 200 },
+    gaggle: { k: "text", max: 120 },
+    offered: { k: "text", max: 1500, ml: true },
+    status: { k: "enum", opts: ["answered", "discussing", "joined"] },
+    notes: { k: "text", max: 2000, ml: true, tag: true },
+  },
+  links: {
+    title: { k: "text", max: 120, req: true },
+    url: { k: "url" },
+    about: { k: "text", max: 300 },
+    sort: { k: "int", min: 0, max: 999 },
+  },
   questions: {
     text: { k: "text", max: 1000, ml: true, req: true, tag: true },
     kind: { k: "enum", opts: ["open", "parking"] },
@@ -221,6 +241,7 @@ const LABEL: Record<string, string> = {
   people: "person", committees: "sub-committee", tasks: "to-do", meetings: "meeting",
   decisions: "decision", lessons: "lesson", documents: "document",
   nominations: "nomination", memorial: "memorial entry", gaggles: "gaggle", sessions: "session", questions: "question",
+  volunteers: "volunteer", links: "link",
 };
 
 type Checked = { v: unknown } | { error: string };

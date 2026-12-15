@@ -45,6 +45,7 @@ export const GAGGLE_STATUS: Record<string, string> = {
   not_coming: "Not coming", no_contact: "No contact found",
 };
 
+export const VOLUNTEER_STATUS: Record<string, string> = { answered: "Answered the call", discussing: "Talking it over", joined: "Joined" };
 export const SESSION_KIND: Record<string, string> = {
   workshop: "Workshop", social: "Social", show_and_tell: "Show and Tell", memorial: "Memorial", speaker: "Speaker",
   plenary: "Plenary", business: "Business", training: "Zoom practice", other: "Something else",
@@ -52,6 +53,25 @@ export const SESSION_KIND: Record<string, string> = {
 export const SESSION_STATUS: Record<string, string> = { idea: "Just an idea", planned: "Planned", confirmed: "Confirmed" };
 
 export const FORMS: Record<string, Form> = {
+  volunteers: {
+    table: "volunteers", noun: "volunteer", canRemove: true,
+    fields: [
+      { name: "name", label: "Her name", type: "text", req: true },
+      { name: "email", label: "Email", type: "text" },
+      { name: "gaggle", label: "Gaggle", type: "text", list: () => D().gaggles.map((g) => g.name) },
+      { name: "offered", label: "What she offered to do", type: "area", rows: 3 },
+      { name: "status", label: "Where it stands", type: "select", options: () => Object.entries(VOLUNTEER_STATUS) },
+      { name: "notes", label: "Notes", type: "area", rows: 3, tag: true, hint: TAG_HINT },
+    ],
+  },
+  links: {
+    table: "links", noun: "link", canRemove: true,
+    fields: [
+      { name: "title", label: "What it is", type: "text", req: true },
+      { name: "url", label: "Link", type: "url", req: true, hint: "Paste the whole link, starting with https://" },
+      { name: "about", label: "A line about it", type: "text" },
+    ],
+  },
   questions: {
     table: "questions", noun: "question or idea", canRemove: true,
     fields: [

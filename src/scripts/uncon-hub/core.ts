@@ -19,6 +19,8 @@ export interface Data {
   videos: Row[];
   sessions: Row[];
   questions: Row[];
+  volunteers: Row[];
+  links: Row[];
   mentions: Row[];
   log: Row[];
 }
@@ -31,6 +33,7 @@ export const S = {
   token: localStorage.getItem(LS_TOKEN) || "",
   me: Number(localStorage.getItem(LS_ME)) || 0,
   tab: "home",
+  sub: "", // which sub-committee page is open: an id, "general", or "" for the list
   open: new Set<string>(), // which <details> are open, so a refresh keeps them
   lessonFilter: "all",
   gaggleFilter: "all",
@@ -176,6 +179,7 @@ export function sourceText(t: Row): string {
     const x = byId("sessions", t.src_id);
     return x ? `from the session "${x.title}"` : "from a session";
   }
+  if (t.src_table === "volunteers") return "from a volunteer's notes";
   if (t.src_table === "questions") return "from an open question";
   if (t.src_table === "nominations") return "from a nomination's notes";
   if (t.src_table === "memorial") return "from a memorial entry's notes";

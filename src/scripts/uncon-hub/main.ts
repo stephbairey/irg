@@ -29,6 +29,18 @@ function render() {
 
 document.addEventListener("hub:render", render);
 
+/** "#committees/3" -> the Sub-committees tab, page 3. */
+function route(scroll = true) {
+  const [tab, sub = ""] = location.hash.replace(/^#/, "").split("/");
+  S.tab = TABS.some(([key]) => key === tab) ? tab : "home";
+  S.sub = S.tab === "committees" ? sub : "";
+  render();
+  if (scroll && !app.classList.contains("hidden")) {
+    window.scrollTo({ top: app.getBoundingClientRect().top + window.scrollY - 12 });
+  }
+}
+window.addEventListener("hashchange", () => route());
+
 // ---------------------------------------------------------------- sign-in
 
 function showGate(message = "") {
@@ -108,9 +120,9 @@ document.addEventListener("click", (e) => {
   const id = Number(el.dataset.id);
   switch (el.dataset.act) {
     case "tab":
-      S.tab = el.dataset.tab!;
-      render();
-      window.scrollTo({ top: $("hub-app").getBoundingClientRect().top + window.scrollY - 12 });
+      // The address carries the page, so the browser's Back button works and a page can be bookmarked.
+      if (location.hash === `#${el.dataset.tab}`) route();
+      else location.hash = el.dataset.tab!;
       break;
     case "filter":
       S.lessonFilter = el.dataset.filter!;
@@ -188,4 +200,5 @@ setInterval(async () => {
   }
 }, 45000);
 
+route(false);
 start();
