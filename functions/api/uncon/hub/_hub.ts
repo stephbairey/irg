@@ -55,6 +55,17 @@ const SCHEMA = [
      applies TEXT NOT NULL DEFAULT 'both', committee_id INTEGER, document_id INTEGER)`,
   `CREATE TABLE IF NOT EXISTS documents (${COMMON}, title TEXT NOT NULL, year INTEGER,
      about TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE IF NOT EXISTS nominations (${COMMON}, nominee TEXT NOT NULL, gaggle TEXT NOT NULL DEFAULT '',
+     bio TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'received', notes TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE IF NOT EXISTS memorial (${COMMON}, name TEXT NOT NULL, gaggle TEXT NOT NULL DEFAULT '',
+     dates TEXT NOT NULL DEFAULT '', tribute TEXT NOT NULL DEFAULT '', has_photo INTEGER NOT NULL DEFAULT 0,
+     status TEXT NOT NULL DEFAULT 'name_only', notes TEXT NOT NULL DEFAULT '')`,
+  `CREATE TABLE IF NOT EXISTS gaggles (${COMMON}, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'unknown',
+     note TEXT NOT NULL DEFAULT '')`,
+  // Fed by the video worker, never edited by hand. One row per submission.
+  `CREATE TABLE IF NOT EXISTS videos (${COMMON}, sid TEXT NOT NULL UNIQUE, kind TEXT NOT NULL DEFAULT '',
+     gaggle TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '',
+     duration TEXT NOT NULL DEFAULT '', flags TEXT NOT NULL DEFAULT '', received TEXT NOT NULL DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS mentions (id INTEGER PRIMARY KEY AUTOINCREMENT, src_table TEXT NOT NULL,
      src_id INTEGER NOT NULL, src_field TEXT NOT NULL, person_id INTEGER NOT NULL,
      task_id INTEGER NOT NULL, auto_title TEXT NOT NULL)`,
@@ -147,6 +158,27 @@ export const TABLES: Record<string, Record<string, Field>> = {
     committee_id: { k: "ref", table: "committees" },
     document_id: { k: "ref", table: "documents" },
   },
+  nominations: {
+    nominee: { k: "text", max: 120, req: true },
+    gaggle: { k: "text", max: 120 },
+    bio: { k: "text", max: 2500, ml: true },
+    status: { k: "enum", opts: ["received", "bio_requested", "complete", "not_eligible"] },
+    notes: { k: "text", max: 2000, ml: true, tag: true },
+  },
+  memorial: {
+    name: { k: "text", max: 120, req: true },
+    gaggle: { k: "text", max: 120 },
+    dates: { k: "text", max: 80 },
+    tribute: { k: "text", max: 2500, ml: true },
+    has_photo: { k: "bool" },
+    status: { k: "enum", opts: ["name_only", "asked", "complete"] },
+    notes: { k: "text", max: 2000, ml: true, tag: true },
+  },
+  gaggles: {
+    name: { k: "text", max: 120, req: true },
+    status: { k: "enum", opts: ["unknown", "contacted", "replied", "coming", "not_coming", "no_contact"] },
+    note: { k: "text", max: 300 },
+  },
   documents: {
     title: { k: "text", max: 200, req: true },
     year: { k: "int", min: 1987, max: 2100 },
@@ -155,11 +187,12 @@ export const TABLES: Record<string, Record<string, Field>> = {
   },
 };
 
-export const READ_TABLES = [...Object.keys(TABLES), "mentions"];
+export const READ_TABLES = [...Object.keys(TABLES), "videos", "mentions"];
 
 const LABEL: Record<string, string> = {
   people: "person", committees: "sub-committee", tasks: "to-do", meetings: "meeting",
   decisions: "decision", lessons: "lesson", documents: "document",
+  nominations: "nomination", memorial: "memorial entry", gaggles: "gaggle",
 };
 
 type Checked = { v: unknown } | { error: string };
@@ -280,7 +313,7 @@ export const readLog = async (db: D1Like, limit: number) =>
 const short = (s: string, n = 70) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
 function describe(table: string, row: Record<string, any>): string {
-  const what = row.title || row.name || row.text || row.date || "";
+  const what = row.title || row.name || row.nominee || row.text || row.date || "";
   return `${LABEL[table]}: ${short(String(what).split("\n")[0])}`;
 }
 
@@ -448,4 +481,33 @@ export async function writeItem(db: D1Like, body: Record<string, any>, trusted =
     try { row.members = JSON.parse(row.members); } catch { row.members = []; }
   }
   return json({ ok: true, item: row, made, unknown });
+}
+
+// ---------------------------------------------------------------- video feed
+
+const VIDEO_FIELDS = ["kind", "gaggle", "title", "status", "duration", "flags", "received"] as const;
+
+/** The worker's view of every submission. Never the submitter's name or email. */
+export async function putVideos(db: D1Like, list: unknown): Promise<Response> {
+  if (!Array.isArray(list) || list.length > 2000) return fail("Bad list.");
+  const now = Date.now();
+  let changed = 0;
+  for (const raw of list) {
+    const sid = clean(raw?.sid, 40);
+    if (!/^u27-\d{8}-[a-z2-7]{10}$/.test(sid)) continue;
+    const v = VIDEO_FIELDS.map((f) => clean(raw[f], f === "title" || f === "flags" ? 300 : 160));
+    const old = await db.prepare("SELECT * FROM videos WHERE sid = ?").bind(sid).first();
+    if (!old) {
+      await db.prepare(
+        `INSERT INTO videos (created_at, updated_at, updated_by, sid, ${VIDEO_FIELDS.join(", ")}) VALUES (?,?,?,?,${VIDEO_FIELDS.map(() => "?").join(",")})`,
+      ).bind(now, now, "Video pipeline", sid, ...v).run();
+      await logIt(db, "A new video", "arrived:", "videos", 0, short(`${v[1]}: ${v[2]}`));
+      changed++;
+    } else if (VIDEO_FIELDS.some((f, i) => old[f] !== v[i])) {
+      await db.prepare(`UPDATE videos SET ${VIDEO_FIELDS.map((f) => `${f} = ?`).join(", ")}, updated_at = ? WHERE sid = ?`)
+        .bind(...v, now, sid).run();
+      changed++;
+    }
+  }
+  return json({ ok: true, changed });
 }

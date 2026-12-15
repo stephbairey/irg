@@ -316,7 +316,32 @@ def sweep(s3) -> int:
                 log(f"{r['submission']}: YouTube {r['action']} {r.get('url') or r.get('error', '')}")
         except Exception as e:  # noqa: BLE001 - archiving must not depend on YouTube
             log(f"YouTube step failed: {e}")
+    hub_step()
     return count
+
+
+_hub_backup_day = ""
+
+
+def hub_step() -> None:
+    """Tell the committee's planning page what has arrived, and back it up once a day."""
+    global _hub_backup_day
+    try:
+        import hub
+        import status
+        if not hub.available():
+            return
+        sent = hub.report(status.rows())
+        if sent != "unchanged":
+            log(f"planning hub: videos {sent}")
+        day = time.strftime("%Y-%m-%d", time.gmtime())
+        if day != _hub_backup_day:
+            result = hub.backup()
+            log(f"planning hub: backup {result}")
+            if not result.startswith("failed"):
+                _hub_backup_day = day
+    except Exception as e:  # noqa: BLE001 - videos must not depend on the planning page
+        log(f"planning hub step failed: {e}")
 
 
 def main() -> int:

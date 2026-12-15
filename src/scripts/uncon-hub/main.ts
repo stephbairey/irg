@@ -116,6 +116,10 @@ document.addEventListener("click", (e) => {
       S.lessonFilter = el.dataset.filter!;
       render();
       break;
+    case "gfilter":
+      S.gaggleFilter = el.dataset.filter!;
+      render();
+      break;
     case "add":
       openForm(el.dataset.form!, null, JSON.parse(el.dataset.preset || "{}"));
       break;

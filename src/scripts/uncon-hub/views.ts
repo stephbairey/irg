@@ -1,6 +1,7 @@
 // What each tab shows. Every function returns HTML; main.ts wires the clicks
 // through data-act attributes.
 
+import { GAGGLE_STATUS, MEMORIAL_STATUS, NOMINATION_STATUS } from "./forms";
 import {
   type Row, D, S, UNCON_DAY, ago, byId, committee, daysUntil, dueText, esc, fmtDate, person, personName,
   richText, sortTasks, sortedCommittees, sortedPeople, sourceText, today,
@@ -8,7 +9,7 @@ import {
 
 export const TABS: [string, string][] = [
   ["home", "Home"], ["committees", "Sub-committees"], ["meetings", "Meetings"],
-  ["past", "Past UnCons"], ["people", "People"],
+  ["trackers", "Trackers"], ["past", "Past UnCons"], ["people", "People"],
 ];
 
 const preset = (p: Row) => esc(JSON.stringify(p));
@@ -175,6 +176,86 @@ function meetings(): string {
   </div>`;
 }
 
+// ---------------------------------------------------------------- Trackers
+
+const VIDEO_KIND: Record<string, string> = { show_and_tell: "Show and Tell", memorial: "Memorial", speaker: "Speaker", workshop: "Workshop" };
+const VIDEO_STATUS: Record<string, string> = {
+  received: "Arrived", processed: "Being readied", archived: "Saved, waiting for YouTube",
+  uploaded: "On YouTube (private until checked)", flagged: "Needs a look from the Web Granny", failed: "Hit a snag",
+};
+const tally = (rows: Row[], labels: Record<string, string>) =>
+  Object.entries(labels).map(([k, label]) => [rows.filter((r) => r.status === k).length, label] as const)
+    .filter(([n]) => n).map(([n, label]) => `<span><strong>${n}</strong> ${esc(label.toLowerCase())}</span>`).join("");
+const table = (head: string[], rows: string[]) =>
+  `<div style="overflow-x:auto"><table class="hub-table"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+const sameGaggle = (a: string, b: string) => {
+  const n = (x: string) => x.toLowerCase().replace(/raging grannies|grannies|gaggle/g, "").replace(/[^a-z0-9]/g, "");
+  return !!n(a) && n(a) === n(b);
+};
+
+function trackers(): string {
+  const d = D();
+  const noms = [...d.nominations].sort((a, b) => a.nominee.localeCompare(b.nominee));
+  const mem = [...d.memorial].sort((a, b) => a.gaggle.localeCompare(b.gaggle) || a.name.localeCompare(b.name));
+  const vids = [...d.videos].sort((a, b) => b.received.localeCompare(a.received));
+  const all = [...d.gaggles].sort((a, b) => a.name.localeCompare(b.name));
+  const f = S.gaggleFilter;
+  const shown = all.filter((g) => f === "all" || g.status === f);
+  const hasVideo = (g: Row) => vids.some((v) => sameGaggle(v.gaggle, g.name));
+  const filter = (key: string, label: string, n: number) =>
+    `<button type="button" class="hub-tab" data-act="gfilter" data-filter="${key}"${f === key ? ' aria-current="page"' : ""}>${label} (${n})</button>`;
+
+  return `<div class="hub-grid">
+  <section class="hub-card">
+    <h2>Keynote nominations</h2>
+    <p class="hub-sub">Nominations close December 31, 2026. We rank them together in January.</p>
+    ${noms.length ? `<div class="hub-item-meta" style="margin-bottom:10px">${tally(noms, NOMINATION_STATUS)}</div>` + table(["Nominee", "From", "Where it stands", ""], noms.map((n) => `<tr>
+      <td><strong>${esc(n.nominee)}</strong>${n.bio ? details(`nom-${n.id}`, "Read the bio", `<p class="hub-text">${esc(n.bio)}</p>`) : ""}${
+        n.notes ? richText(n.notes, "nominations", n.id, "notes") : ""}</td>
+      <td>${esc(n.gaggle)}</td><td>${esc(NOMINATION_STATUS[n.status] ?? n.status)}</td><td>${changeBtn("nominations", n.id)}</td></tr>`))
+      : `<p class="hub-empty">No nominations entered yet.</p>`}
+    <div class="hub-row-actions">${addBtn("nominations", "Add a nomination")}</div>
+  </section>
+
+  <section class="hub-card">
+    <h2>Show and Tell videos</h2>
+    <p class="hub-sub">This list fills itself in as gaggles send videos through the upload page.</p>
+    ${vids.length ? `<div class="hub-item-meta" style="margin-bottom:10px"><span><strong>${vids.length}</strong> ${vids.length === 1 ? "video" : "videos"} from <strong>${
+        new Set(vids.map((v) => v.gaggle.toLowerCase())).size}</strong> ${new Set(vids.map((v) => v.gaggle.toLowerCase())).size === 1 ? "gaggle" : "gaggles"}</span></div>` +
+      table(["Gaggle", "Title", "Kind", "Length", "Where it stands", "Arrived"], vids.map((v) => `<tr>
+        <td><strong>${esc(v.gaggle)}</strong></td><td>${esc(v.title)}</td><td>${esc(VIDEO_KIND[v.kind] ?? v.kind)}</td><td>${esc(v.duration)}</td>
+        <td>${esc(VIDEO_STATUS[v.status] ?? v.status)}</td><td>${esc(v.received.slice(0, 10))}</td></tr>`))
+      : `<p class="hub-empty">No videos yet.</p>`}
+  </section>
+
+  <section class="hub-card">
+    <h2>Memorial</h2>
+    <p class="hub-sub">The grannies we will remember, and what we have for each.</p>
+    ${mem.length ? `<div class="hub-item-meta" style="margin-bottom:10px">${tally(mem, MEMORIAL_STATUS)}</div>` + table(["Name", "Gaggle", "Dates", "Photo", "Where it stands", ""], mem.map((m) => `<tr>
+      <td><strong>${esc(m.name)}</strong>${m.tribute ? details(`mem-${m.id}`, "Read the tribute", `<p class="hub-text">${esc(m.tribute)}</p>`) : ""}${
+        m.notes ? richText(m.notes, "memorial", m.id, "notes") : ""}</td>
+      <td>${esc(m.gaggle)}</td><td>${esc(m.dates)}</td><td>${m.has_photo ? "Yes" : ""}</td>
+      <td>${esc(MEMORIAL_STATUS[m.status] ?? m.status)}</td><td>${changeBtn("memorial", m.id)}</td></tr>`))
+      : `<p class="hub-empty">No names entered yet.</p>`}
+    <div class="hub-row-actions">${addBtn("memorial", "Add a name")}</div>
+  </section>
+
+  <section class="hub-card">
+    <h2>Gaggles</h2>
+    <p class="hub-sub">Who we've reached and who's coming.</p>
+    <div class="hub-filter">${filter("all", "All", all.length)}${Object.entries(GAGGLE_STATUS).map(([k, label]) => {
+      const n = all.filter((g) => g.status === k).length;
+      return n ? filter(k, label, n) : "";
+    }).join("")}</div>
+    ${shown.length ? table(["Gaggle", "Where it stands", "Note", "Video", ""], shown.map((g) => `<tr>
+      <td><strong>${esc(g.name)}</strong></td><td>${esc(GAGGLE_STATUS[g.status] ?? g.status)}</td><td>${esc(g.note)}</td>
+      <td>${hasVideo(g) ? "Sent" : ""}</td><td>${changeBtn("gaggles", g.id)}</td></tr>`))
+      : `<p class="hub-empty">No gaggles listed.</p>`}
+    <div class="hub-row-actions">${addBtn("gaggles", "Add a gaggle", {}, false)}</div>
+  </section>
+  </div>`;
+}
+
 // ---------------------------------------------------------------- Past UnCons
 
 const APPLIES: Record<string, [string, string]> = {
@@ -247,6 +328,7 @@ export function view(): string {
   switch (S.tab) {
     case "committees": return committees();
     case "meetings": return meetings();
+    case "trackers": return trackers();
     case "past": return past();
     case "people": return people();
     default: return home();

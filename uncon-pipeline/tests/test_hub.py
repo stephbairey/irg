@@ -216,6 +216,44 @@ check("the same reference is applied only once",
 s, d = item("create", "decisions", nora, text="Browser cannot label", via="sneaky", ref="CA-2026-12-15-A-02")
 check("a browser session cannot use via or ref", s == 200 and d["item"]["updated_by"] == "Nora" and not d.get("skipped"), f"{s} {d}")
 
+# --- trackers ---
+s, d = item("create", "nominations", nora, nominee="A Fine Woman", gaggle="Ottawa", status="bio_requested",
+            notes="@JoW ask Ottawa for the bio")
+check("nomination created, and its notes can tag a to-do", s == 200 and len(d["made"]) == 1 and d["made"][0]["owner_id"] == jo, f"{s} {d}")
+s, d = item("create", "memorial", nora, name="A Dear Granny", gaggle="Montreal", has_photo=True, status="asked")
+check("memorial entry created", s == 200 and d["item"]["has_photo"] == 1, f"{s} {d}")
+s, d = item("create", "gaggles", nora, name="Santa Fe", status="coming")
+check("gaggle status created", s == 200 and d["item"]["status"] == "coming", f"{s} {d}")
+s, d = item("create", "gaggles", nora, name="Nowhere", status="maybe")
+check("bad gaggle status refused", s == 400, f"{s} {d}")
+s, d = item("create", "videos", nora, sid="u27-20261214-aaaaaaaaaa", title="x")
+check("members cannot write the video list", s == 400, f"{s} {d}")
+
+
+def feed(videos, key=KEY, auth="Key "):
+    req = urllib.request.Request(BASE + "/api/uncon/hub/videos", method="POST", data=json.dumps({"videos": videos}).encode(),
+                                 headers={"Origin": BASE, "Content-Type": "application/json", "Authorization": auth + key})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as res:
+            return res.status, json.loads(res.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+vid = {"sid": "u27-20261214-dkwva4nl7s", "kind": "show_and_tell", "gaggle": "Portland", "title": "Frog Song",
+       "status": "archived", "duration": "2:30", "flags": "", "received": "2026-12-14 20:01",
+       "submitter_email": "private@example.org", "submitter_name": "Private Person"}
+s, d = feed([vid], key=TOKEN, auth="Bearer ")
+check("a browser session cannot feed videos", s == 403, f"{s} {d}")
+s, d = feed([vid, {"sid": "not-an-id", "title": "junk"}])
+check("worker feeds a video; a bad id is ignored", s == 200 and d["changed"] == 1, f"{s} {d}")
+s, d = feed([vid])
+check("the same report again changes nothing", s == 200 and d["changed"] == 0, f"{s} {d}")
+s, d = feed([{**vid, "status": "uploaded"}])
+v = state()["videos"]
+check("a status change updates the one row", d["changed"] == 1 and len(v) == 1 and v[0]["status"] == "uploaded", f"{d} {v}")
+check("no submitter details stored", "private" not in json.dumps(v).lower())
+
 # --- log and export ---
 st = state()
 check("changes are logged with who made them",

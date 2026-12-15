@@ -13,6 +13,10 @@ export interface Data {
   decisions: Row[];
   lessons: Row[];
   documents: Row[];
+  nominations: Row[];
+  memorial: Row[];
+  gaggles: Row[];
+  videos: Row[];
   mentions: Row[];
   log: Row[];
 }
@@ -27,6 +31,7 @@ export const S = {
   tab: "home",
   open: new Set<string>(), // which <details> are open, so a refresh keeps them
   lessonFilter: "all",
+  gaggleFilter: "all",
 };
 
 export const D = () => S.data!;
@@ -156,6 +161,8 @@ export function sourceText(t: Row): string {
   if (t.src_table === "committees") return "from the sub-committee notes";
   if (t.src_table === "decisions") return "from a decision";
   if (t.src_table === "lessons") return "from a lesson";
+  if (t.src_table === "nominations") return "from a nomination's notes";
+  if (t.src_table === "memorial") return "from a memorial entry's notes";
   return "";
 }
 

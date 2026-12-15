@@ -6,6 +6,7 @@
 #   ~/.irg-uncon-google-token.json   written by google_auth.py after signing in as webgranny
 #   ~/.irg-uncon-youtube-token.json  written by google_auth.py --youtube
 #   ~/.irg-webgranny-smtp            mail relay: "SMTP server:", "Username:", "Password:" lines
+#   ~/.irg-uncon-hub-key             tools key for the planning hub (video list + nightly backup)
 # They are the same files the commands use when run by hand, so signing in
 # again updates the worker too (restart it afterwards). They must belong to
 # uid 1000: the worker refreshes the token files.
@@ -31,12 +32,14 @@ services:
       UNCON_EMAIL: "${UNCON_EMAIL:-0}"
       UNCON_NOTIFY_TO: "${UNCON_NOTIFY_TO:-webgranny@gmail.com}"
       UNCON_SMTP_FILE: /secrets/smtp.txt
+      UNCON_HUB_KEY_FILE: /secrets/hub-key
     volumes:
       - ${HOME}/.irg-uncon-r2.txt:/secrets/r2.txt:ro
       - ${HOME}/.irg-uncon-google-client.json:/secrets/google-client.json:ro
       - ${HOME}/.irg-uncon-google-token.json:/secrets/google-token.json
       - ${HOME}/.irg-uncon-youtube-token.json:/secrets/youtube-token.json
       - ${HOME}/.irg-webgranny-smtp:/secrets/smtp.txt:ro
+      - ${HOME}/.irg-uncon-hub-key:/secrets/hub-key:ro
       - uncon-work:/work
 volumes:
   uncon-work:

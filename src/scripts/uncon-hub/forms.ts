@@ -34,6 +34,17 @@ const peopleOptions = (): Option[] => sortedPeople().map((p) => [p.id, p.name]);
 const committeeOptions = (): Option[] => sortedCommittees().map((c) => [c.id, c.name]);
 export const TOPICS = ["Schedule", "Workshops", "Speakers", "Show and Tell", "Memorial", "Outreach", "Money", "Tech", "What to skip"];
 
+export const NOMINATION_STATUS: Record<string, string> = {
+  received: "Received", bio_requested: "Asked for a bio", complete: "Bio in", not_eligible: "Not eligible",
+};
+export const MEMORIAL_STATUS: Record<string, string> = {
+  name_only: "Name only so far", asked: "Asked the gaggle for more", complete: "Complete",
+};
+export const GAGGLE_STATUS: Record<string, string> = {
+  unknown: "Not heard from yet", contacted: "Written to", replied: "Replied", coming: "Coming",
+  not_coming: "Not coming", no_contact: "No contact found",
+};
+
 export const FORMS: Record<string, Form> = {
   tasks: {
     table: "tasks", noun: "to-do", canRemove: true,
@@ -104,6 +115,36 @@ export const FORMS: Record<string, Form> = {
       { name: "name", label: "Name", type: "text", req: true },
       { name: "blurb", label: "What it looks after", type: "text" },
       { name: "members", label: "Who is on it", type: "checks", options: peopleOptions },
+    ],
+  },
+  nominations: {
+    table: "nominations", noun: "nomination", canRemove: true,
+    fields: [
+      { name: "nominee", label: "Who is nominated", type: "text", req: true },
+      { name: "gaggle", label: "Nominated by (gaggle)", type: "text", list: () => D().gaggles.map((g) => g.name) },
+      { name: "status", label: "Where it stands", type: "select", options: () => Object.entries(NOMINATION_STATUS) },
+      { name: "bio", label: "Bio", type: "area", rows: 6, hint: "About 150 words." },
+      { name: "notes", label: "Notes", type: "area", rows: 3, tag: true, hint: TAG_HINT },
+    ],
+  },
+  memorial: {
+    table: "memorial", noun: "memorial entry", canRemove: true,
+    fields: [
+      { name: "name", label: "Her name", type: "text", req: true },
+      { name: "gaggle", label: "Gaggle", type: "text", list: () => D().gaggles.map((g) => g.name) },
+      { name: "dates", label: "Dates", type: "text", hint: "As much as we know. For example: 1934 to 2022, or passed March 2021." },
+      { name: "status", label: "Where it stands", type: "select", options: () => Object.entries(MEMORIAL_STATUS) },
+      { name: "has_photo", label: "Photo", type: "select", options: () => [[0, "No photo yet"], [1, "We have a photo"]] },
+      { name: "tribute", label: "Tribute", type: "area", rows: 6 },
+      { name: "notes", label: "Notes", type: "area", rows: 3, tag: true, hint: TAG_HINT },
+    ],
+  },
+  gaggles: {
+    table: "gaggles", noun: "gaggle", canRemove: true,
+    fields: [
+      { name: "name", label: "Gaggle", type: "text", req: true },
+      { name: "status", label: "Where it stands", type: "select", options: () => Object.entries(GAGGLE_STATUS) },
+      { name: "note", label: "Note", type: "text", hint: "Who we heard from, or what we're waiting on. No email addresses or phone numbers, please." },
     ],
   },
   committee_notes: {

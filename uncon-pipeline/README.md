@@ -65,3 +65,7 @@ npx wrangler pages dev dist --port 8791 --compatibility-date=2026-05-01 \
 python3 uncon-pipeline/tests/test_hub.py http://localhost:8791
 ```
 
+Tools and the worker:
+
+- `uncon-pipeline/hub/apply_packet.py packet.md --via "from the Dec 29 meeting notes"` applies a HUB PACKET and prints the receipt (`--dry-run` to check first).
+- `uncon-pipeline/worker/hub.py` is the client. The worker uses it each poll to report the video list to the Trackers tab (no submitter details) and, once a day, to save the hub's whole database as JSON in "Planning hub backups" in the Drive folder. Both need `~/.irg-uncon-hub-key`; without it the worker skips them.
