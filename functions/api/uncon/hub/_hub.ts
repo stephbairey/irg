@@ -27,6 +27,9 @@ export interface HubEnv {
   UNCON_DB: D1Like;
   UNCON_COMMITTEE_PASSWORD: string; // NOT the gaggle password: every gaggle knows that one
   TURNSTILE_SECRET?: string;
+  // Optional. Lets the Web Granny's own tools (imports from meeting notes, the
+  // video worker, the nightly backup) in without the browser spam check.
+  UNCON_HUB_KEY?: string;
 }
 
 export const SESSION_DAYS = 30;
@@ -58,6 +61,8 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS mentions_src ON mentions (src_table, src_id, src_field)`,
   `CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL,
      actor TEXT NOT NULL, action TEXT NOT NULL, tbl TEXT NOT NULL, item_id INTEGER, summary TEXT NOT NULL)`,
+  // Imports carry a reference; one already applied is skipped, so re-sending is harmless.
+  `CREATE TABLE IF NOT EXISTS applied (ref TEXT PRIMARY KEY, ts INTEGER NOT NULL, tbl TEXT NOT NULL, item_id INTEGER)`,
 ];
 
 // Sub-committees as set on 10 Nov 2026. Names only; people are added in the app.
@@ -236,12 +241,19 @@ export function notSetUp(env: HubEnv): Response | null {
     : null;
 }
 
+/** True when the request carries the tools key (at least 32 characters). */
+export function hasKey(env: HubEnv, request: Request): boolean {
+  const key = (env.UNCON_HUB_KEY ?? "").trim();
+  const sent = (request.headers.get("Authorization") || "").replace(/^Key\s+/i, "");
+  return key.length >= 32 && /^Key\s/i.test(request.headers.get("Authorization") || "") && timingSafeEqual(sent, key);
+}
+
 /** Returns a refusal, or null when the request may go ahead. */
 export async function guard(env: HubEnv, request: Request): Promise<Response | null> {
   const absent = notSetUp(env);
   if (absent) return absent;
   if (!sameOrigin(request)) return fail("Bad origin.", 403);
-  if (!(await checkSession(env, request))) return fail("Please sign in again.", 401);
+  if (!hasKey(env, request) && !(await checkSession(env, request))) return fail("Please sign in again.", 401);
   await ensureSchema(env.UNCON_DB);
   return null;
 }
@@ -332,7 +344,7 @@ async function syncMentions(
   return { created, unknown };
 }
 
-export async function writeItem(db: D1Like, body: Record<string, any>): Promise<Response> {
+export async function writeItem(db: D1Like, body: Record<string, any>, trusted = false): Promise<Response> {
   const table = String(body.table ?? "");
   const spec = TABLES[table];
   if (!spec) return fail("Unknown kind of item.");
@@ -345,6 +357,14 @@ export async function writeItem(db: D1Like, body: Record<string, any>): Promise<
   if (Number.isInteger(actorId)) {
     const p = await db.prepare("SELECT name FROM people WHERE id = ? AND archived = 0").bind(actorId).first();
     actor = p?.name ?? "";
+  }
+  // Imports only: where the change came from, and a reference so it is applied once.
+  const via = trusted ? clean(body.via, 80) : "";
+  if (actor && via) actor = `${actor} (${via})`;
+  const ref = trusted ? clean(body.ref, 80) : "";
+  if (ref) {
+    const seen = await db.prepare("SELECT tbl, item_id FROM applied WHERE ref = ?").bind(ref).first();
+    if (seen) return json({ ok: true, skipped: true, already: seen, made: [], unknown: [] });
   }
   if (!actor && !(table === "people" && action === "create")) {
     return fail("Pick your name first, so we know who made the change.", 403);
@@ -411,6 +431,7 @@ export async function writeItem(db: D1Like, body: Record<string, any>): Promise<
   if (!row) return fail("Could not save.", 500);
 
   await logIt(db, actor, verb, table, row.id, describe(table, row));
+  if (ref) await db.prepare("INSERT INTO applied (ref, ts, tbl, item_id) VALUES (?,?,?,?)").bind(ref, now, table, row.id).run();
 
   const made: Record<string, any>[] = [];
   const unknown: string[] = [];

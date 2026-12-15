@@ -4,7 +4,7 @@
 // else saved first, and the change is refused rather than overwriting theirs.
 
 import { fail } from "../_lib";
-import { type HubEnv, guard, writeItem } from "./_hub";
+import { type HubEnv, guard, hasKey, writeItem } from "./_hub";
 
 export const onRequestPost = async ({ request, env }: { request: Request; env: HubEnv }) => {
   const refused = await guard(env, request);
@@ -15,5 +15,5 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: H
   } catch {
     return fail("Could not read that.");
   }
-  return writeItem(env.UNCON_DB, body);
+  return writeItem(env.UNCON_DB, body, hasKey(env, request));
 };

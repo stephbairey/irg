@@ -50,6 +50,7 @@ Pages settings it needs (Production and Preview):
 - D1 database binding `UNCON_DB`. The tables are created on first use; there is no install step.
 - Secret `UNCON_COMMITTEE_PASSWORD`. Not the gaggle password. Changing it signs everyone out.
 - `TURNSTILE_SECRET` and `PUBLIC_TURNSTILE_SITEKEY` (already set for the site) guard the sign-in.
+- Optional secret `UNCON_HUB_KEY` (32+ characters): lets the Web Granny's tools write without the browser spam check, sent as `Authorization: Key <key>`. Such writes may carry `via` (shown in the change log) and `ref` (applied once).
 
 Local testing (Node 22):
 

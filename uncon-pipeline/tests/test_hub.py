@@ -11,6 +11,7 @@ import urllib.request
 
 BASE = sys.argv[1].rstrip("/")
 PASSWORD = "committeepw"
+KEY = "local-test-key-0123456789abcdefghij"
 TOKEN = ""
 
 
@@ -190,6 +191,30 @@ check("a to-do tagged in sub-committee notes is filed under it",
 s, d = item("update", "tasks", nora, id=t["id"], base=[x for x in state()["tasks"] if x["id"] == t["id"]][0]["updated_at"],
             values={"notes": "@JoW please check"})
 check("a tag inside a to-do's own notes makes nothing", d["made"] == [], str(d.get("made")))
+
+# --- the tools key (imports from notes, the worker, the backup) ---
+def keyed(body, key=KEY):
+    req = urllib.request.Request(BASE + "/api/uncon/hub/items", method="POST", data=json.dumps(body).encode(),
+                                 headers={"Origin": BASE, "Content-Type": "application/json", "Authorization": "Key " + key})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as res:
+            return res.status, json.loads(res.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+imp = {"table": "decisions", "action": "create", "actor": nora, "via": "from the Dec 15 meeting notes",
+       "ref": "CA-2026-12-15-A-02", "values": {"text": "Video submissions close May 1, 2027.", "date": "2026-12-15"}}
+s, d = keyed(imp, key="x" * 40)
+check("wrong key refused", s == 401, f"{s} {d}")
+s, d = keyed(imp)
+check("key lets an import in, labelled with its source",
+      s == 200 and d["item"]["updated_by"] == "Nora (from the Dec 15 meeting notes)", f"{s} {d}")
+s, d = keyed(imp)
+check("the same reference is applied only once",
+      s == 200 and d.get("skipped") and len([x for x in state()["decisions"] if x["text"].startswith("Video submissions")]) == 1, f"{s} {d}")
+s, d = item("create", "decisions", nora, text="Browser cannot label", via="sneaky", ref="CA-2026-12-15-A-02")
+check("a browser session cannot use via or ref", s == 200 and d["item"]["updated_by"] == "Nora" and not d.get("skipped"), f"{s} {d}")
 
 # --- log and export ---
 st = state()
