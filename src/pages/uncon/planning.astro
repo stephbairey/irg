@@ -1,0 +1,157 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+// UnCon Planning Hub (D093). Committee only. Everything behind the password
+// comes from /api/uncon/hub/*; this file is just the shell.
+const TURNSTILE_SITEKEY = import.meta.env.PUBLIC_TURNSTILE_SITEKEY ?? "";
+---
+
+<BaseLayout title="UnCon 2027 Planning" description="Planning page for the UnConvention committee." noindex>
+  <article class="max-w-[1100px] mx-auto px-4 md:px-8 pt-8 md:pt-10 pb-20" data-pagefind-ignore>
+    <header class="text-center pb-6 border-b border-muted mb-8">
+      <div class="kicker text-red mb-3">UnCon 2027 Committee</div>
+      <h1 class="font-display text-ink leading-[.95] tracking-tight" style="font-size:clamp(34px,6vw,68px)">
+        The Planning Table
+      </h1>
+    </header>
+
+    <div id="hub-config" data-sitekey={TURNSTILE_SITEKEY} hidden></div>
+
+    {/* Password gate */}
+    <section id="hub-gate" class="hidden max-w-[640px] mx-auto px-7 py-7 bg-paper-2 border border-muted rounded-[12px]">
+      <div class="kicker text-red mb-3">Committee only</div>
+      <h2 class="font-display text-ink text-[28px] leading-tight mb-3">Enter the committee password</h2>
+      <p class="text-[16px] text-text-soft leading-relaxed mb-5">
+        This one is just for the UnCon committee. It is not the gaggle password. Ask the Web Granny if you don't have it.
+      </p>
+      <form id="hub-pw-form" class="grid gap-4" novalidate>
+        <div class="flex flex-wrap gap-3 items-center">
+          <input id="hub-pw-input" type="password" autocomplete="current-password" placeholder="Password" aria-label="Committee password"
+            class="flex-1 min-w-[200px] px-4 py-3 text-[17px] bg-card text-ink border-[1.5px] border-muted rounded-lg focus:outline-none focus:border-red" />
+          <button type="submit" class="btn btn-pill">Come in</button>
+        </div>
+        {TURNSTILE_SITEKEY && <div class="cf-turnstile" data-sitekey={TURNSTILE_SITEKEY} data-theme="light"></div>}
+      </form>
+      <p id="hub-pw-error" class="hidden text-red text-[15px] font-bold mt-3" role="alert"></p>
+    </section>
+
+    {/* Who are you */}
+    <section id="hub-who" class="hidden max-w-[640px] mx-auto px-7 py-7 bg-paper-2 border border-muted rounded-[12px]"></section>
+
+    {/* The app */}
+    <section id="hub-app" class="hidden">
+      <div class="hub-top">
+        <nav id="hub-tabs" class="hub-tabs" aria-label="Sections"></nav>
+        <p class="hub-me">You are <strong id="hub-me-name"></strong>. <button type="button" class="hub-linkbtn" data-act="switch-name">Not you?</button></p>
+      </div>
+      <div id="hub-view" aria-live="polite"></div>
+    </section>
+
+    <p id="hub-loading" class="text-center text-text-soft text-[16px]">Setting the table…</p>
+
+    <dialog id="hub-dialog" class="hub-dialog"></dialog>
+    <div id="hub-toast" class="hub-toast hidden" role="status"></div>
+  </article>
+
+  {TURNSTILE_SITEKEY && (
+    <script is:inline async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
+  )}
+
+  <script>
+    import "../../scripts/uncon-hub/main.ts";
+  </script>
+
+  <style is:global>
+    .hub-top { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; margin-bottom: 26px; }
+    .hub-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .hub-tab { font: 800 16px/1 var(--font-body); padding: 13px 18px; min-height: 46px; border-radius: 999px; border: 2px solid var(--color-ink); background: transparent; color: var(--color-ink); cursor: pointer; }
+    .hub-tab[aria-current="page"] { background: var(--color-ink); color: var(--color-on-dark); }
+    .hub-me { margin: 0; font-size: 15px; color: var(--color-text-soft); }
+    .hub-linkbtn { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--color-red); text-decoration: underline; cursor: pointer; }
+
+    #hub-view { font-size: 17px; line-height: 1.5; color: var(--color-text); }
+    .hub-grid { display: grid; gap: 22px; }
+    @media (min-width: 900px) { .hub-grid.two { grid-template-columns: 1fr 1fr; align-items: start; } }
+    .hub-card { background: var(--color-card); border: 1.5px solid var(--color-muted); border-radius: 14px; padding: 22px 22px 20px; box-shadow: var(--shadow-card); }
+    .hub-card.tint { background: var(--color-pale-lavender); }
+    .hub-card h2 { font: 400 28px/1.1 var(--font-display); color: var(--color-ink); margin: 0 0 6px; }
+    .hub-card h3 { font: 800 13px/1.2 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--color-ink); margin: 20px 0 8px; }
+    .hub-sub { margin: 0 0 12px; color: var(--color-text-soft); font-size: 16px; }
+    .hub-empty { color: var(--color-text-soft); font-size: 16px; margin: 6px 0; }
+    .hub-big { font: 400 64px/1 var(--font-display); color: var(--color-red); }
+    .hub-row-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .hub-btn { font: 800 15px/1 var(--font-body); padding: 11px 16px; min-height: 44px; border-radius: 999px; border: 2px solid var(--color-ink); background: transparent; color: var(--color-ink); cursor: pointer; }
+    .hub-btn:hover { background: var(--color-ink); color: var(--color-on-dark); }
+    .hub-btn.solid { background: var(--color-red); border-color: var(--color-red); color: #fff; }
+    .hub-btn.solid:hover { background: var(--color-ink-soft); border-color: var(--color-ink-soft); }
+    .hub-btn.quiet { border-color: transparent; text-decoration: underline; padding-left: 6px; padding-right: 6px; }
+    .hub-btn.quiet:hover { background: transparent; color: var(--color-red); }
+
+    .hub-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+    .hub-pill { font: 700 14px/1 var(--font-body); padding: 6px 10px; border-radius: 999px; background: var(--color-paper-2); color: var(--color-ink); }
+
+    .hub-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+    .hub-task { display: grid; grid-template-columns: 34px 1fr; gap: 4px 8px; align-items: start; padding: 8px 0; border-top: 1px solid rgba(138,125,107,.3); }
+    .hub-task:first-child { border-top: 0; }
+    .hub-task input[type="checkbox"] { width: 26px; height: 26px; margin-top: 1px; accent-color: var(--color-red); cursor: pointer; }
+    .hub-task-title { background: none; border: 0; padding: 0; text-align: left; font: 600 17px/1.35 var(--font-body); color: var(--color-ink); cursor: pointer; }
+    .hub-task-title:hover { text-decoration: underline; }
+    .hub-task.done .hub-task-title { text-decoration: line-through; color: var(--color-text-soft); font-weight: 400; }
+    .hub-task-meta { grid-column: 2; font-size: 14.5px; color: var(--color-text-soft); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+    .hub-late { color: var(--color-red); font-weight: 800; }
+
+    .hub-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+    .hub-chip { display: inline-block; font: 800 14.5px/1 var(--font-body); padding: 4px 9px; border-radius: 999px; border: 0; background: var(--color-ink); color: var(--color-on-dark); cursor: pointer; vertical-align: baseline; }
+    .hub-chip.done { text-decoration: line-through; background: var(--color-ink-lilac); }
+    .hub-chip.plain { background: var(--color-paper-2); color: var(--color-ink); cursor: default; }
+    .hub-chip.unknown { background: transparent; color: var(--color-red); text-decoration: underline wavy; cursor: help; padding: 0; border-radius: 0; }
+
+    .hub-details > summary { cursor: pointer; font-weight: 700; color: var(--color-ink); padding: 8px 0; }
+    .hub-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+    .hub-item { border-top: 1px solid rgba(138,125,107,.3); padding-top: 12px; }
+    .hub-item:first-child { border-top: 0; padding-top: 0; }
+    .hub-item-meta { font-size: 14.5px; color: var(--color-text-soft); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+    .hub-tag { font: 800 12px/1 var(--font-body); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 6px; background: var(--color-rose); color: var(--color-ink); }
+    .hub-tag.zoom { background: rgba(232,197,71,.35); }
+    .hub-log { list-style: none; margin: 0; padding: 0; font-size: 15px; color: var(--color-text-soft); display: grid; gap: 6px; }
+    .hub-log strong { color: var(--color-ink); }
+    .hub-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+    .hub-table { width: 100%; border-collapse: collapse; font-size: 16px; }
+    .hub-table td, .hub-table th { text-align: left; padding: 10px 8px; border-top: 1px solid rgba(138,125,107,.3); vertical-align: top; }
+    .hub-table th { font: 800 12px/1.2 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--color-ink); border-top: 0; }
+    .hub-a { color: var(--color-red); font-weight: 700; }
+
+    .hub-dialog { margin: auto; width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 2px solid var(--color-ink); border-radius: 16px; padding: 24px; background: var(--color-paper); color: var(--color-text); }
+    .hub-dialog::backdrop { background: rgba(42,24,71,.55); }
+    .hub-dialog h2 { font: 400 28px/1.1 var(--font-display); color: var(--color-ink); margin: 0 0 16px; }
+    .hub-form { display: grid; gap: 18px; }
+    .hub-field { display: grid; gap: 6px; position: relative; }
+    .hub-label { font: 800 12.5px/1.2 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--color-ink); }
+    .hub-hint { font-size: 14.5px; color: var(--color-text-soft); line-height: 1.4; }
+    .hub-form input[type="text"], .hub-form input[type="date"], .hub-form input[type="number"], .hub-form input[type="url"], .hub-form select, .hub-form textarea {
+      width: 100%; padding: 12px 14px; font: 400 17px/1.45 var(--font-body); color: var(--color-ink);
+      background: var(--color-card); border: 1.5px solid var(--color-muted); border-radius: 10px;
+    }
+    .hub-form textarea { resize: vertical; min-height: 150px; }
+    .hub-form input:focus, .hub-form select:focus, .hub-form textarea:focus { outline: none; border-color: var(--color-red); }
+    .hub-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .hub-checks label { display: flex; gap: 10px; align-items: center; font-size: 17px; cursor: pointer; }
+    .hub-checks input { width: 22px; height: 22px; accent-color: var(--color-red); }
+    .hub-form-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .hub-form-actions .push { margin-left: auto; }
+    .hub-error { color: var(--color-red); font-weight: 700; font-size: 16px; margin: 0; }
+    .hub-suggest { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: var(--color-pale-lavender); border: 1.5px solid var(--color-ink); border-radius: 10px; }
+    .hub-suggest.hidden { display: none; }
+    .hub-suggest button { font: 800 16px/1 var(--font-body); padding: 10px 12px; min-height: 42px; border-radius: 999px; border: 0; background: var(--color-ink); color: var(--color-on-dark); cursor: pointer; }
+    .hub-suggest button[aria-selected="true"] { background: var(--color-red); }
+    .hub-made { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 14px; }
+    .hub-made li { display: grid; gap: 8px; padding: 12px; background: var(--color-card); border: 1.5px solid var(--color-muted); border-radius: 10px; }
+    .hub-made-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 15.5px; }
+    .hub-made input[type="date"] { padding: 8px 10px; font: 400 16px/1.2 var(--font-body); border: 1.5px solid var(--color-muted); border-radius: 8px; background: var(--color-card); color: var(--color-ink); }
+
+    .hub-toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: flex; gap: 14px; align-items: center; max-width: calc(100vw - 24px); padding: 12px 18px; border-radius: 999px; background: var(--color-ink); color: var(--color-on-dark); font: 700 16px/1.3 var(--font-body); box-shadow: var(--shadow-lift); }
+    .hub-toast.hidden { display: none; }
+    .hub-toast button { background: none; border: 0; color: var(--color-mustard); font: 800 16px/1 var(--font-body); text-decoration: underline; cursor: pointer; padding: 6px; }
+    .hub-names { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px; }
+  </style>
+</BaseLayout>

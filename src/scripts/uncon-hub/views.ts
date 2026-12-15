@@ -1,0 +1,254 @@
+// What each tab shows. Every function returns HTML; main.ts wires the clicks
+// through data-act attributes.
+
+import {
+  type Row, D, S, UNCON_DAY, ago, byId, committee, daysUntil, dueText, esc, fmtDate, person, personName,
+  richText, sortTasks, sortedCommittees, sortedPeople, sourceText, today,
+} from "./core";
+
+export const TABS: [string, string][] = [
+  ["home", "Home"], ["committees", "Sub-committees"], ["meetings", "Meetings"],
+  ["past", "Past UnCons"], ["people", "People"],
+];
+
+const preset = (p: Row) => esc(JSON.stringify(p));
+const addBtn = (form: string, label: string, p: Row = {}, solid = true) =>
+  `<button type="button" class="hub-btn${solid ? " solid" : ""}" data-act="add" data-form="${form}" data-preset="${preset(p)}">${label}</button>`;
+const changeBtn = (table: string, id: number, label = "Change") =>
+  `<button type="button" class="hub-linkbtn" data-act="edit" data-table="${table}" data-id="${id}">${label}</button>`;
+const details = (key: string, summary: string, body: string) =>
+  `<details class="hub-details" data-key="${key}"${S.open.has(key) ? " open" : ""}><summary>${summary}</summary>${body}</details>`;
+
+function taskRow(t: Row, show: { owner?: boolean; committee?: boolean }): string {
+  const meta = [
+    show.owner ? esc(personName(t.owner_id)) : "",
+    show.committee ? esc(committee(t.committee_id)?.name ?? "General") : "",
+    dueText(t),
+    esc(sourceText(t)),
+  ].filter(Boolean);
+  return `<li class="hub-task${t.done ? " done" : ""}">
+    <input type="checkbox" data-act="toggle" data-id="${t.id}"${t.done ? " checked" : ""} aria-label="Done: ${esc(t.title)}">
+    <div><button type="button" class="hub-task-title" data-act="edit" data-table="tasks" data-id="${t.id}">${esc(t.title)}</button></div>
+    ${meta.length ? `<div class="hub-task-meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div>` : ""}
+  </li>`;
+}
+
+/** Open to-dos as a list, finished ones folded away underneath. */
+function taskBlock(key: string, list: Row[], show: { owner?: boolean; committee?: boolean }, empty: string): string {
+  const sorted = sortTasks(list);
+  const open = sorted.filter((t) => !t.done);
+  const done = sorted.filter((t) => t.done);
+  return (open.length ? `<ul class="hub-tasks">${open.map((t) => taskRow(t, show)).join("")}</ul>` : `<p class="hub-empty">${empty}</p>`) +
+    (done.length ? details(`done-${key}`, `Done (${done.length})`, `<ul class="hub-tasks">${done.map((t) => taskRow(t, show)).join("")}</ul>`) : "");
+}
+
+// ---------------------------------------------------------------- Home
+
+function home(): string {
+  const d = D();
+  const days = daysUntil(UNCON_DAY);
+  const next = [...d.meetings].filter((m) => m.date >= today()).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const mine = d.tasks.filter((t) => t.owner_id === S.me);
+  const soon = sortTasks(d.tasks.filter((t) => !t.done && t.owner_id !== S.me && t.due && daysUntil(t.due) <= 14));
+  const nobody = d.tasks.filter((t) => !t.done && !t.owner_id);
+
+  const countdown = days > 0
+    ? `<div class="hub-big">${days}</div><p class="hub-sub">${days === 1 ? "day" : "days"} until the UnCon opens on ${fmtDate(UNCON_DAY, true)}.</p>`
+    : `<div class="hub-big">It's on!</div><p class="hub-sub">The UnCon opened ${fmtDate(UNCON_DAY, true)}.</p>`;
+
+  const meeting = next
+    ? `<h2>Next meeting</h2>
+       <p class="hub-sub"><strong>${fmtDate(next.date, true)}</strong>${next.time ? `, ${esc(next.time)}` : ""}${
+         daysUntil(next.date) === 0 ? " (today)" : daysUntil(next.date) === 1 ? " (tomorrow)" : ""}</p>
+       ${next.agenda ? `<h3>Agenda</h3>${richText(next.agenda, "meetings", next.id, "agenda")}` : `<p class="hub-empty">No agenda yet.</p>`}
+       <div class="hub-row-actions">${changeBtn("meetings", next.id, "Add to the agenda")}</div>`
+    : `<h2>Next meeting</h2><p class="hub-empty">No meeting on the calendar.</p><div class="hub-row-actions">${addBtn("meetings", "Add a meeting", {}, false)}</div>`;
+
+  return `<div class="hub-grid two">
+    <div class="hub-grid">
+      <section class="hub-card tint">${countdown}</section>
+      <section class="hub-card">${meeting}</section>
+    </div>
+    <div class="hub-grid">
+      <section class="hub-card">
+        <h2>My to-dos</h2>
+        ${taskBlock("mine", mine, { committee: true }, "Nothing on your plate. Enjoy it while it lasts.")}
+        <div class="hub-row-actions">${addBtn("tasks", "Add a to-do", { owner_id: S.me })}</div>
+      </section>
+      ${soon.length ? `<section class="hub-card"><h2>Coming due for others</h2>
+        <p class="hub-sub">Due in the next two weeks, or overdue.</p>
+        <ul class="hub-tasks">${soon.map((t) => taskRow(t, { owner: true, committee: true })).join("")}</ul></section>` : ""}
+      ${nobody.length ? `<section class="hub-card"><h2>Looking for a volunteer</h2>
+        <p class="hub-sub">Nobody has these yet. Open one and put your name on it.</p>
+        <ul class="hub-tasks">${sortTasks(nobody).map((t) => taskRow(t, { committee: true })).join("")}</ul></section>` : ""}
+    </div>
+  </div>
+  <section class="hub-card" style="margin-top:22px">
+    <h2>Lately</h2>
+    ${d.log.length ? `<ul class="hub-log">${d.log.slice(0, 14).map((l) =>
+      `<li><strong>${esc(l.actor)}</strong> ${esc(l.action)} ${esc(l.summary)} <span>(${ago(l.ts)})</span></li>`).join("")}</ul>`
+      : `<p class="hub-empty">Nothing yet.</p>`}
+  </section>`;
+}
+
+// ---------------------------------------------------------------- Sub-committees
+
+function committeeCard(c: Row): string {
+  const d = D();
+  const members = (c.members as number[]).map(person).filter(Boolean) as Row[];
+  const tasks = d.tasks.filter((t) => t.committee_id === c.id);
+  const lessons = d.lessons.filter((l) => l.committee_id === c.id);
+  return `<section class="hub-card" id="hub-c-${c.id}">
+    <h2>${esc(c.name)}</h2>
+    ${c.blurb ? `<p class="hub-sub">${esc(c.blurb)}</p>` : ""}
+    <div class="hub-people">${members.length
+      ? members.map((p) => `<span class="hub-pill">${esc(p.name)}</span>`).join("")
+      : `<span class="hub-empty">Nobody on it yet.</span>`}</div>
+    <h3>To-dos</h3>
+    ${taskBlock(`c${c.id}`, tasks, { owner: true }, "No to-dos yet.")}
+    <h3>Notes</h3>
+    ${c.notes ? richText(c.notes, "committees", c.id, "notes") : `<p class="hub-empty">No notes yet.</p>`}
+    ${lessons.length ? details(`les-${c.id}`, `Lessons from past UnCons (${lessons.length})`,
+      `<ul class="hub-list">${lessons.map((l) => `<li class="hub-item">${richText(l.text, "lessons", l.id, "text")}</li>`).join("")}</ul>`) : ""}
+    <div class="hub-row-actions">
+      ${addBtn("tasks", "Add a to-do", { committee_id: c.id })}
+      <button type="button" class="hub-btn" data-act="notes" data-id="${c.id}">${c.notes ? "Edit notes" : "Write notes"}</button>
+      <button type="button" class="hub-btn" data-act="edit" data-table="committees" data-id="${c.id}">Who's on it</button>
+    </div>
+  </section>`;
+}
+
+function committees(): string {
+  const general = D().tasks.filter((t) => !committee(t.committee_id));
+  return `<div class="hub-grid two">
+    ${sortedCommittees().map(committeeCard).join("")}
+    <section class="hub-card tint">
+      <h2>General</h2>
+      <p class="hub-sub">To-dos for the whole committee, and ones tagged in meeting notes.</p>
+      ${taskBlock("general", general, { owner: true }, "No general to-dos.")}
+      <div class="hub-row-actions">${addBtn("tasks", "Add a to-do")}</div>
+    </section>
+  </div>
+  <div class="hub-row-actions">${addBtn("committees", "Add a sub-committee", { sort: D().committees.length }, false)}</div>`;
+}
+
+// ---------------------------------------------------------------- Meetings
+
+function meetingCard(m: Row, tint = false): string {
+  return `<section class="hub-card${tint ? " tint" : ""}">
+    <h2>${fmtDate(m.date, true)}</h2>
+    <p class="hub-sub">${[m.title, m.time].filter(Boolean).map(esc).join(", ")}</p>
+    <h3>Agenda</h3>
+    ${m.agenda ? richText(m.agenda, "meetings", m.id, "agenda") : `<p class="hub-empty">No agenda yet.</p>`}
+    <h3>Notes</h3>
+    ${m.notes ? richText(m.notes, "meetings", m.id, "notes") : `<p class="hub-empty">No notes yet.</p>`}
+    <div class="hub-row-actions">
+      <button type="button" class="hub-btn" data-act="edit" data-table="meetings" data-id="${m.id}">Edit agenda and notes</button>
+      ${addBtn("decisions", "Record a decision", { meeting_id: m.id, date: m.date }, false)}
+    </div>
+  </section>`;
+}
+
+function decisionItem(x: Row): string {
+  const meta = [x.date ? fmtDate(x.date) : "", committee(x.committee_id)?.name ?? ""].filter(Boolean).map(esc);
+  return `<li class="hub-item">${richText(x.text, "decisions", x.id, "text")}
+    <div class="hub-item-meta">${meta.map((m) => `<span>${m}</span>`).join("")}${changeBtn("decisions", x.id)}</div></li>`;
+}
+
+function meetings(): string {
+  const all = [...D().meetings];
+  const coming = all.filter((m) => m.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
+  const past = all.filter((m) => m.date < today()).sort((a, b) => b.date.localeCompare(a.date));
+  const decided = [...D().decisions].sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.id - a.id);
+  return `<div class="hub-row-actions" style="margin:0 0 20px">${addBtn("meetings", "Add a meeting")}${addBtn("decisions", "Record a decision", {}, false)}</div>
+  <div class="hub-grid two">
+    <div class="hub-grid">
+      ${coming.length ? coming.map((m, i) => meetingCard(m, i === 0)).join("") : `<section class="hub-card"><h2>Coming up</h2><p class="hub-empty">No meeting on the calendar.</p></section>`}
+      ${past.length ? `<section class="hub-card"><h2>Earlier meetings</h2>${past.map((m) =>
+        details(`m-${m.id}`, `${fmtDate(m.date, true)}${m.title ? `: ${esc(m.title)}` : ""}`, meetingCard(m))).join("")}</section>` : ""}
+    </div>
+    <section class="hub-card">
+      <h2>What we've decided</h2>
+      <p class="hub-sub">So nobody has to argue it twice.</p>
+      ${decided.length ? `<ul class="hub-list">${decided.map(decisionItem).join("")}</ul>` : `<p class="hub-empty">No decisions written down yet.</p>`}
+    </section>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- Past UnCons
+
+const APPLIES: Record<string, [string, string]> = {
+  both: ["", ""],
+  zoom: ["zoom", "Good for Zoom"],
+  in_person: ["", "In person only"],
+};
+
+function lessonItem(l: Row): string {
+  const doc = byId("documents", l.document_id);
+  const [cls, label] = APPLIES[l.applies] ?? APPLIES.both;
+  const meta = [
+    label ? `<span class="hub-tag ${cls}">${label}</span>` : "",
+    committee(l.committee_id) ? `<span>For ${esc(committee(l.committee_id)!.name)}</span>` : "",
+    doc ? (doc.url ? `<a class="hub-a" href="${esc(doc.url)}" target="_blank" rel="noopener">${esc(doc.title)}</a>` : `<span>${esc(doc.title)}</span>`) : "",
+  ].filter(Boolean);
+  return `<li class="hub-item">${richText(l.text, "lessons", l.id, "text")}
+    <div class="hub-item-meta">${meta.join("")}${changeBtn("lessons", l.id)}</div></li>`;
+}
+
+function past(): string {
+  const d = D();
+  const f = S.lessonFilter;
+  const shown = d.lessons.filter((l) => f === "all" || (f === "zoom" ? l.applies !== "in_person" : l.applies === "in_person"));
+  const topics = [...new Set(shown.map((l) => l.topic || "Other"))].sort((a, b) => (a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b)));
+  const filter = (key: string, label: string) =>
+    `<button type="button" class="hub-tab" data-act="filter" data-filter="${key}"${f === key ? ' aria-current="page"' : ""}>${label}</button>`;
+  const docs = [...d.documents].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || a.title.localeCompare(b.title));
+  return `<section class="hub-card">
+    <h2>What we learned last time</h2>
+    <p class="hub-sub">Lessons from earlier UnConventions. The 2018 one was in person, so some of it fits a Zoom UnCon and some doesn't.</p>
+    <div class="hub-filter">${filter("all", "Everything")}${filter("zoom", "Fits a Zoom UnCon")}${filter("in_person", "In person only")}</div>
+    ${shown.length ? topics.map((t) => `<h3>${esc(t)}</h3><ul class="hub-list">${
+      shown.filter((l) => (l.topic || "Other") === t).map(lessonItem).join("")}</ul>`).join("")
+      : `<p class="hub-empty">${d.lessons.length ? "Nothing under that heading." : "No lessons written down yet."}</p>`}
+    <div class="hub-row-actions">${addBtn("lessons", "Add a lesson")}</div>
+  </section>
+  <section class="hub-card" style="margin-top:22px">
+    <h2>The old paperwork</h2>
+    <p class="hub-sub">Planning documents from past UnCons. They stay where they are; this is just the list.</p>
+    ${docs.length ? `<div style="overflow-x:auto"><table class="hub-table"><thead><tr><th>Document</th><th>Year</th><th>What it is</th><th></th></tr></thead><tbody>${
+      docs.map((x) => `<tr>
+        <td>${x.url ? `<a class="hub-a" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}</td>
+        <td>${x.year ?? ""}</td><td>${esc(x.about)}</td><td>${changeBtn("documents", x.id)}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="hub-empty">No documents listed yet.</p>`}
+    <div class="hub-row-actions">${addBtn("documents", "Add a document", {}, false)}</div>
+  </section>`;
+}
+
+// ---------------------------------------------------------------- People
+
+function people(): string {
+  const d = D();
+  return `<section class="hub-card">
+    <h2>Who's at the table</h2>
+    <p class="hub-sub">The tag name is what you type after @ in any notes to give someone a to-do. For example: <strong>@${
+      esc(person(S.me)?.handle ?? "Nora")} bring cookies</strong>.</p>
+    <div style="overflow-x:auto"><table class="hub-table"><thead><tr><th>Name</th><th>Tag</th><th>Sub-committees</th><th>Open to-dos</th><th></th></tr></thead><tbody>${
+      sortedPeople().map((p) => `<tr>
+        <td><strong>${esc(p.name)}</strong>${p.id === S.me ? " (you)" : ""}</td>
+        <td>@${esc(p.handle)}</td>
+        <td>${sortedCommittees().filter((c) => (c.members as number[]).includes(p.id)).map((c) => esc(c.name)).join(", ")}</td>
+        <td>${d.tasks.filter((t) => t.owner_id === p.id && !t.done).length || ""}</td>
+        <td>${changeBtn("people", p.id)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="hub-row-actions">${addBtn("people", "Add a person")}</div>
+  </section>`;
+}
+
+export function view(): string {
+  switch (S.tab) {
+    case "committees": return committees();
+    case "meetings": return meetings();
+    case "past": return past();
+    case "people": return people();
+    default: return home();
+  }
+}

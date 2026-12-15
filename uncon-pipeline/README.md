@@ -40,3 +40,27 @@ npx wrangler pages dev dist --port 8788 --r2 UNCON_BUCKET \
   --binding UNCON_UPLOAD_SECRET=local-test-secret
 python3 uncon-pipeline/tests/test_intake.py http://localhost:8788 /tmp/uncon-samples/too_long_320s.mp4
 ```
+
+## Planning Hub (D093)
+
+`/uncon/planning/` is the committee's planning page. It shares nothing with the video pipeline except the folder: page in `src/pages/uncon/planning.astro`, browser code in `src/scripts/uncon-hub/`, API in `functions/api/uncon/hub/`.
+
+Pages settings it needs (Production and Preview):
+
+- D1 database binding `UNCON_DB`. The tables are created on first use; there is no install step.
+- Secret `UNCON_COMMITTEE_PASSWORD`. Not the gaggle password. Changing it signs everyone out.
+- `TURNSTILE_SECRET` and `PUBLIC_TURNSTILE_SITEKEY` (already set for the site) guard the sign-in.
+
+Local testing (Node 22):
+
+```bash
+PUBLIC_TURNSTILE_SITEKEY=1x00000000000000000000AA npx astro build
+npx wrangler pages dev dist --port 8791 --compatibility-date=2026-05-01 \
+  --d1 UNCON_DB --persist-to /tmp/uncon-hub-db \
+  --binding UNCON_COMMITTEE_PASSWORD=committeepw \
+  --binding TURNSTILE_SECRET=1x0000000000000000000000000000000AA \
+  --binding SUBMIT_PASSWORD=testpw
+# API tests want an EMPTY database (a fresh --persist-to folder)
+python3 uncon-pipeline/tests/test_hub.py http://localhost:8791
+```
+

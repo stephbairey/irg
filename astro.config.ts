@@ -7,7 +7,8 @@ export default defineConfig({
   site: "https://raginggrannies.org",
   integrations: [
     sitemap({
-      filter: (page) => !page.includes("/your-gaggle-site/") && !page.includes("/uncon/upload/"),
+      filter: (page) => !page.includes("/your-gaggle-site/") && !page.includes("/uncon/upload/") &&
+        !page.includes("/uncon/planning/"),
     }),
     icon(),
   ],
