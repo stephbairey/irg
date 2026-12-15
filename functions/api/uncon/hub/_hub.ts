@@ -62,6 +62,9 @@ const SCHEMA = [
      status TEXT NOT NULL DEFAULT 'name_only', notes TEXT NOT NULL DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS gaggles (${COMMON}, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'unknown',
      note TEXT NOT NULL DEFAULT '')`,
+  // Open questions and parking-lot ideas: things said aloud that are nobody's job yet.
+  `CREATE TABLE IF NOT EXISTS questions (${COMMON}, text TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'open',
+     status TEXT NOT NULL DEFAULT 'open', answer TEXT NOT NULL DEFAULT '', committee_id INTEGER)`,
   // Start times are Pacific wall-clock time; the page shows Eastern beside it.
   `CREATE TABLE IF NOT EXISTS sessions (${COMMON}, day TEXT NOT NULL, start TEXT NOT NULL DEFAULT '',
      minutes INTEGER, kind TEXT NOT NULL DEFAULT 'other', title TEXT NOT NULL, host TEXT NOT NULL DEFAULT '',
@@ -185,6 +188,13 @@ export const TABLES: Record<string, Record<string, Field>> = {
     status: { k: "enum", opts: ["unknown", "contacted", "replied", "coming", "not_coming", "no_contact"] },
     note: { k: "text", max: 300 },
   },
+  questions: {
+    text: { k: "text", max: 1000, ml: true, req: true, tag: true },
+    kind: { k: "enum", opts: ["open", "parking"] },
+    status: { k: "enum", opts: ["open", "settled"] },
+    answer: { k: "text", max: 600, ml: true },
+    committee_id: { k: "ref", table: "committees" },
+  },
   sessions: {
     day: { k: "date", req: true },
     start: { k: "time" },
@@ -210,7 +220,7 @@ export const READ_TABLES = [...Object.keys(TABLES), "videos", "mentions"];
 const LABEL: Record<string, string> = {
   people: "person", committees: "sub-committee", tasks: "to-do", meetings: "meeting",
   decisions: "decision", lessons: "lesson", documents: "document",
-  nominations: "nomination", memorial: "memorial entry", gaggles: "gaggle", sessions: "session",
+  nominations: "nomination", memorial: "memorial entry", gaggles: "gaggle", sessions: "session", questions: "question",
 };
 
 type Checked = { v: unknown } | { error: string };

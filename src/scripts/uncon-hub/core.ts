@@ -18,6 +18,7 @@ export interface Data {
   gaggles: Row[];
   videos: Row[];
   sessions: Row[];
+  questions: Row[];
   mentions: Row[];
   log: Row[];
 }
@@ -175,6 +176,7 @@ export function sourceText(t: Row): string {
     const x = byId("sessions", t.src_id);
     return x ? `from the session "${x.title}"` : "from a session";
   }
+  if (t.src_table === "questions") return "from an open question";
   if (t.src_table === "nominations") return "from a nomination's notes";
   if (t.src_table === "memorial") return "from a memorial entry's notes";
   return "";

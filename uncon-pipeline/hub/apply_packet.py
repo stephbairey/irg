@@ -196,6 +196,10 @@ def apply(pk: dict, via: str, actor_name: str, dry: bool) -> dict:
                     d = write("sessions", "update", ref, id=old[0]["id"], base=old[0]["updated_at"], values=values)
                 else:
                     d = write("sessions", "create", ref, values=values)
+            elif typ in ("open_question", "parking"):
+                d = write("questions", "create", ref, values={
+                    "text": it["text"], "kind": "open" if typ == "open_question" else "parking",
+                    "committee_id": committee(it.get("committee"))})
             elif typ == "lesson":
                 doc = None
                 if it.get("document"):

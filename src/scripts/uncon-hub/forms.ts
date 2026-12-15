@@ -52,6 +52,16 @@ export const SESSION_KIND: Record<string, string> = {
 export const SESSION_STATUS: Record<string, string> = { idea: "Just an idea", planned: "Planned", confirmed: "Confirmed" };
 
 export const FORMS: Record<string, Form> = {
+  questions: {
+    table: "questions", noun: "question or idea", canRemove: true,
+    fields: [
+      { name: "text", label: "The question or idea", type: "area", rows: 3, req: true, tag: true, hint: TAG_HINT },
+      { name: "kind", label: "What is it", type: "select", options: () => [["open", "A question we still have to settle"], ["parking", "A good idea for the parking lot"]] },
+      { name: "committee_id", label: "Sub-committee", type: "select", options: committeeOptions, blank: "Whole committee" },
+      { name: "status", label: "Where it stands", type: "select", options: () => [["open", "Still open"], ["settled", "Settled, or taken up"]] },
+      { name: "answer", label: "What we settled on", type: "area", rows: 2, hint: "Fill this in when it's settled." },
+    ],
+  },
   sessions: {
     table: "sessions", noun: "session", canRemove: true,
     defaults: () => ({ day: "2027-06-18", minutes: 60, kind: "workshop", status: "idea", room: "Main room" }),

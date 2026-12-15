@@ -156,6 +156,17 @@ function decisionItem(x: Row): string {
     <div class="hub-item-meta">${meta.map((m) => `<span>${m}</span>`).join("")}${changeBtn("decisions", x.id)}</div></li>`;
 }
 
+function questionList(kind: string, key: string, empty: string): string {
+  const rows = D().questions.filter((q) => q.kind === kind);
+  const item = (q: Row) => `<li class="hub-item">${richText(q.text, "questions", q.id, "text")}
+    ${q.answer ? `<p class="hub-text" style="margin-top:4px"><strong>Settled:</strong> ${esc(q.answer)}</p>` : ""}
+    <div class="hub-item-meta">${committee(q.committee_id) ? `<span>${esc(committee(q.committee_id)!.name)}</span>` : ""}${changeBtn("questions", q.id)}</div></li>`;
+  const open = rows.filter((q) => q.status !== "settled");
+  const done = rows.filter((q) => q.status === "settled");
+  return (open.length ? `<ul class="hub-list">${open.map(item).join("")}</ul>` : `<p class="hub-empty">${empty}</p>`) +
+    (done.length ? details(`q-${key}`, `${kind === "open" ? "Settled" : "Taken up"} (${done.length})`, `<ul class="hub-list">${done.map(item).join("")}</ul>`) : "");
+}
+
 function meetings(): string {
   const all = [...D().meetings];
   const coming = all.filter((m) => m.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
@@ -172,6 +183,20 @@ function meetings(): string {
       <h2>What we've decided</h2>
       <p class="hub-sub">So nobody has to argue it twice.</p>
       ${decided.length ? `<ul class="hub-list">${decided.map(decisionItem).join("")}</ul>` : `<p class="hub-empty">No decisions written down yet.</p>`}
+    </section>
+  </div>
+  <div class="hub-grid two" style="margin-top:22px">
+    <section class="hub-card">
+      <h2>Still to settle</h2>
+      <p class="hub-sub">Questions we've raised and not yet answered.</p>
+      ${questionList("open", "open", "Nothing hanging. Imagine that.")}
+      <div class="hub-row-actions">${addBtn("questions", "Add a question", { kind: "open" }, false)}</div>
+    </section>
+    <section class="hub-card">
+      <h2>Parking lot</h2>
+      <p class="hub-sub">Good ideas that aren't anyone's job yet.</p>
+      ${questionList("parking", "parking", "The lot is empty.")}
+      <div class="hub-row-actions">${addBtn("questions", "Park an idea", { kind: "parking" }, false)}</div>
     </section>
   </div>`;
 }

@@ -228,6 +228,15 @@ check("session without a day refused", s == 400, f"{s} {d}")
 s, d = item("create", "sessions", nora, title="Bad kind", day="2027-06-18", kind="party")
 check("bad session kind refused", s == 400, f"{s} {d}")
 
+# --- open questions and the parking lot ---
+s, d = item("create", "questions", nora, text="Do we hold a business meeting?", kind="open")
+q = d.get("item", {})
+check("open question created", s == 200 and q.get("status") == "open", f"{s} {d}")
+s, d = item("update", "questions", nora, id=q["id"], base=q["updated_at"], values={"status": "settled", "answer": "Yes, on the last day."})
+check("question settled with its answer", s == 200 and d["item"]["answer"].startswith("Yes"), f"{s} {d}")
+s, d = item("create", "questions", nora, text="Movie nights", kind="garage")
+check("bad question kind refused", s == 400, f"{s} {d}")
+
 # --- trackers ---
 s, d = item("create", "nominations", nora, nominee="A Fine Woman", gaggle="Ottawa", status="bio_requested",
             notes="@JoW ask Ottawa for the bio")
