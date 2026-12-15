@@ -104,12 +104,16 @@ def apply(pk: dict, via: str, actor_name: str, dry: bool) -> dict:
             if not dry:
                 st = hub.state()
             if typ == "meeting":
-                values = {k: it[k] for k in ("date", "time", "title", "agenda", "notes") if k in it}
+                values = {k: it[k] for k in ("date", "time", "title", "zoom", "agenda", "notes") if k in it}
                 old = [m for m in st["meetings"] if m["date"] == it["date"]]
                 if old:  # add to the meeting already on file; never a second one
                     m = old[0]
                     d = write("meetings", "update", ref, id=m["id"], base=m["updated_at"], values=values)
                 else:
+                    if "zoom" not in values:  # a new meeting gets the usual link from the Links page
+                        usual = next((l["url"] for l in st.get("links", []) if "zoom" in l["title"].lower()), "")
+                        if usual:
+                            values["zoom"] = usual
                     d = write("meetings", "create", ref, values=values)
             elif typ == "decision":
                 if it.get("status") != "settled":

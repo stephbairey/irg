@@ -21,6 +21,9 @@ const changeBtn = (table: string, id: number, label = "Change") =>
 const details = (key: string, summary: string, body: string) =>
   `<details class="hub-details" data-key="${key}"${S.open.has(key) ? " open" : ""}><summary>${summary}</summary>${body}</details>`;
 
+const zoomBtn = (m: Row) =>
+  m.zoom ? `<a class="hub-btn solid" href="${esc(m.zoom)}" target="_blank" rel="noopener" style="text-decoration:none">Join on Zoom</a>` : "";
+
 function taskRow(t: Row, show: { owner?: boolean; committee?: boolean }): string {
   const meta = [
     show.owner ? esc(personName(t.owner_id)) : "",
@@ -63,7 +66,7 @@ function home(): string {
        <p class="hub-sub"><strong>${fmtDate(next.date, true)}</strong>${next.time ? `, ${esc(next.time)}` : ""}${
          daysUntil(next.date) === 0 ? " (today)" : daysUntil(next.date) === 1 ? " (tomorrow)" : ""}</p>
        ${next.agenda ? `<h3>Agenda</h3>${richText(next.agenda, "meetings", next.id, "agenda")}` : `<p class="hub-empty">No agenda yet.</p>`}
-       <div class="hub-row-actions">${changeBtn("meetings", next.id, "Add to the agenda")}</div>`
+       <div class="hub-row-actions">${zoomBtn(next)}${changeBtn("meetings", next.id, "Add to the agenda")}</div>`
     : `<h2>Next meeting</h2><p class="hub-empty">No meeting on the calendar.</p><div class="hub-row-actions">${addBtn("meetings", "Add a meeting", {}, false)}</div>`;
 
   return `<div class="hub-grid two">
@@ -209,6 +212,7 @@ function meetingCard(m: Row, tint = false): string {
     <h3>Notes</h3>
     ${m.notes ? richText(m.notes, "meetings", m.id, "notes") : `<p class="hub-empty">No notes yet.</p>`}
     <div class="hub-row-actions">
+      ${m.date >= today() ? zoomBtn(m) : ""}
       <button type="button" class="hub-btn" data-act="edit" data-table="meetings" data-id="${m.id}">Edit agenda and notes</button>
       ${addBtn("decisions", "Record a decision", { meeting_id: m.id, date: m.date }, false)}
     </div>

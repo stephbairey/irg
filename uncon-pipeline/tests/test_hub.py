@@ -146,7 +146,8 @@ notes = "\n".join([
     "@Nor book the room",                                      # nobody by that name
     "@Nora",                                                   # a tag with no words makes nothing
 ])
-s, d = item("create", "meetings", nora, date="2026-12-29", title="Planning", notes=notes)
+s, d = item("create", "meetings", nora, date="2026-12-29", title="Planning", notes=notes, zoom="https://example.org/j/1?pwd=abc")
+check("meeting keeps its Zoom link", s == 200 and d["item"]["zoom"].endswith("?pwd=abc"), f"{s} {d}")
 m = d.get("item", {})
 made = d.get("made", [])
 check("tagged lines made three to-dos", s == 200 and len(made) == 3, f"{s} {[x['title'] for x in made]}")

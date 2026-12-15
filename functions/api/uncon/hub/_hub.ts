@@ -101,12 +101,24 @@ const SEED_COMMITTEES: [string, string][] = [
   ["Tech", "Zoom, the website, videos and training."],
 ];
 
+// Columns added after a table first shipped. Each runs alone; "duplicate column" means it is already there.
+const MIGRATIONS = [
+  `ALTER TABLE meetings ADD COLUMN zoom TEXT NOT NULL DEFAULT ''`,
+];
+
 let ready: Promise<void> | null = null;
 
 /** Creates the tables on first use, so there is no separate install step. */
 export function ensureSchema(db: D1Like): Promise<void> {
   ready ??= (async () => {
     await db.batch(SCHEMA.map((q) => db.prepare(q)));
+    for (const q of MIGRATIONS) {
+      try {
+        await db.prepare(q).run();
+      } catch (e) {
+        if (!/duplicate column/i.test(String((e as Error)?.message ?? e))) throw e;
+      }
+    }
     const n = await db.prepare("SELECT COUNT(*) AS n FROM committees").first<{ n: number }>();
     if (!n?.n) {
       const now = Date.now();
@@ -157,6 +169,7 @@ export const TABLES: Record<string, Record<string, Field>> = {
     date: { k: "date", req: true },
     time: { k: "text", max: 80 },
     title: { k: "text", max: 120 },
+    zoom: { k: "url" },
     agenda: { k: "text", max: 10000, ml: true, tag: true },
     notes: { k: "text", max: 40000, ml: true, tag: true },
   },

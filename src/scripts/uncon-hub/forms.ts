@@ -113,11 +113,16 @@ export const FORMS: Record<string, Form> = {
   },
   meetings: {
     table: "meetings", noun: "meeting", canRemove: true,
-    defaults: () => ({ time: "10 AM Pacific / 1 PM Eastern", title: "Planning committee" }),
+    // A new meeting starts with the usual Zoom link, taken from the Links page.
+    defaults: () => ({
+      time: "10 AM Pacific / 1 PM Eastern", title: "Planning committee",
+      zoom: D().links.find((l) => /zoom/i.test(l.title))?.url ?? "",
+    }),
     fields: [
       { name: "date", label: "Date", type: "date", req: true },
       { name: "time", label: "Time", type: "text" },
       { name: "title", label: "What it is", type: "text" },
+      { name: "zoom", label: "Zoom link", type: "url", hint: "The usual link is filled in for you. Change it if this meeting uses a different one." },
       { name: "agenda", label: "Agenda", type: "area", rows: 6, tag: true, hint: `One item per line. ${TAG_HINT}` },
       { name: "notes", label: "Notes from the meeting", type: "area", rows: 10, tag: true, hint: TAG_HINT },
     ],
