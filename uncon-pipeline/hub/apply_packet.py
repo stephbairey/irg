@@ -165,6 +165,26 @@ def apply(pk: dict, via: str, actor_name: str, dry: bool) -> dict:
                     d = write("documents", "update", ref, id=old[0]["id"], base=old[0]["updated_at"], values=values)
                 else:
                     d = write("documents", "create", ref, values=values)
+            elif typ == "gaggle":
+                g = one([x for x in st["gaggles"] if x["name"].lower() == it["name"].lower()], f"gaggle {it['name']!r}")
+                values = {k: it[k] for k in ("status", "note") if k in it}
+                d = write("gaggles", "update", ref, id=g["id"], base=g["updated_at"], values=values)
+            elif typ == "nomination":
+                old = [x for x in st["nominations"] if x["nominee"].lower() == it["nominee"].lower()]
+                values = {k: it[k] for k in ("nominee", "gaggle", "status", "bio", "notes") if k in it}
+                if old:
+                    d = write("nominations", "update", ref, id=old[0]["id"], base=old[0]["updated_at"], values=values)
+                else:
+                    d = write("nominations", "create", ref, values=values)
+            elif typ == "memorial":
+                old = [x for x in st["memorial"] if x["name"].lower() == it["name"].lower()]
+                values = {k: it[k] for k in ("name", "gaggle", "dates", "status", "tribute", "notes") if k in it}
+                if "has_photo" in it:
+                    values["has_photo"] = it["has_photo"].lower() in ("yes", "true", "1")
+                if old:
+                    d = write("memorial", "update", ref, id=old[0]["id"], base=old[0]["updated_at"], values=values)
+                else:
+                    d = write("memorial", "create", ref, values=values)
             elif typ == "lesson":
                 doc = None
                 if it.get("document"):
