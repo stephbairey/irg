@@ -167,6 +167,10 @@ export const FORMS: Record<string, Form> = {
     fields: [
       { name: "name", label: "Name", type: "text", req: true, hint: "First name is plenty." },
       { name: "handle", label: "Tag name", type: "text", req: true, hint: "What others type after @ to give her a to-do. No spaces. Changing it later does not rewrite old notes." },
+      { name: "full_name", label: "Full name", type: "text" },
+      { name: "gaggle", label: "Gaggle", type: "text" },
+      { name: "email", label: "Email", type: "text" },
+      { name: "phone", label: "Phone", type: "text", hint: "Only the committee can see this page." },
     ],
   },
   committees: {

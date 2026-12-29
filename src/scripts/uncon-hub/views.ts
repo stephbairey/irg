@@ -472,10 +472,13 @@ function people(): string {
   return `<section class="hub-card">
     <h2>Who's at the table</h2>
     <p class="hub-sub">The tag name is what you type after @ in any notes to give someone a to-do. For example: <strong>@${
-      esc(person(S.me)?.handle ?? "Nora")} bring cookies</strong>.</p>
-    <div style="overflow-x:auto"><table class="hub-table"><thead><tr><th>Name</th><th>Tag</th><th>Subcommittees</th><th>Open to-dos</th><th></th></tr></thead><tbody>${
+      esc(person(S.me)?.handle ?? "Nora")} bring cookies</strong>. Contact details are for the committee only.</p>
+    <div style="overflow-x:auto"><table class="hub-table"><thead><tr><th>Name</th><th>Gaggle</th><th>Email and phone</th><th>Tag</th><th>Subcommittees</th><th>Open to-dos</th><th></th></tr></thead><tbody>${
       sortedPeople().map((p) => `<tr>
-        <td><strong>${esc(p.name)}</strong>${p.id === S.me ? " (you)" : ""}</td>
+        <td><strong>${esc(p.full_name || p.name)}</strong>${p.id === S.me ? " (you)" : ""}</td>
+        <td>${esc(p.gaggle ?? "")}</td>
+        <td>${p.email ? `<a class="hub-a" href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ""}${p.email && p.phone ? "<br>" : ""}${
+          p.phone ? `<a class="hub-a" href="tel:${esc(String(p.phone).replace(/[^0-9+]/g, ""))}">${esc(p.phone)}</a>` : ""}</td>
         <td>@${esc(p.handle)}</td>
         <td>${sortedCommittees().filter((c) => (c.members as number[]).includes(p.id)).map((c) => esc(c.name)).join(", ")}</td>
         <td>${d.tasks.filter((t) => t.owner_id === p.id && !t.done).length || ""}</td>
@@ -483,8 +486,6 @@ function people(): string {
     <div class="hub-row-actions">${addBtn("people", "Add a person")}</div>
   </section>`;
 }
-
-// ---------------------------------------------------------------- Links
 
 function links(): string {
   const rows = [...D().links].sort((a, b) => a.sort - b.sort || a.id - b.id);

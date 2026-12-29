@@ -104,6 +104,11 @@ const SEED_COMMITTEES: [string, string][] = [
 // Columns added after a table first shipped. Each runs alone; "duplicate column" means it is already there.
 const MIGRATIONS = [
   `ALTER TABLE meetings ADD COLUMN zoom TEXT NOT NULL DEFAULT ''`,
+  // Contact details for the People tab. They live here, behind the committee password, and nowhere else.
+  `ALTER TABLE people ADD COLUMN full_name TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE people ADD COLUMN gaggle TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE people ADD COLUMN email TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE people ADD COLUMN phone TEXT NOT NULL DEFAULT ''`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -149,7 +154,14 @@ type Field =
 
 /** Every table and field the browser may write. Anything else is ignored. */
 export const TABLES: Record<string, Record<string, Field>> = {
-  people: { name: { k: "text", max: 60, req: true }, handle: { k: "handle" } },
+  people: {
+    name: { k: "text", max: 60, req: true },
+    handle: { k: "handle" },
+    full_name: { k: "text", max: 120 },
+    gaggle: { k: "text", max: 120 },
+    email: { k: "text", max: 200 },
+    phone: { k: "text", max: 40 },
+  },
   committees: {
     name: { k: "text", max: 80, req: true },
     blurb: { k: "text", max: 300 },
