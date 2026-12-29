@@ -109,6 +109,9 @@ const MIGRATIONS = [
   `ALTER TABLE people ADD COLUMN gaggle TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE people ADD COLUMN email TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE people ADD COLUMN phone TEXT NOT NULL DEFAULT ''`,
+  // Memorial slides can carry two photos, and a photo can be too small to show large.
+  `ALTER TABLE memorial ADD COLUMN photo2 INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE memorial ADD COLUMN photo_small INTEGER NOT NULL DEFAULT 0`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -211,6 +214,8 @@ export const TABLES: Record<string, Record<string, Field>> = {
     dates: { k: "text", max: 80 },
     tribute: { k: "text", max: 2500, ml: true },
     has_photo: { k: "bool" },
+    photo2: { k: "bool" },
+    photo_small: { k: "bool" },
     status: { k: "enum", opts: ["name_only", "asked", "complete"] },
     notes: { k: "text", max: 2000, ml: true, tag: true },
   },

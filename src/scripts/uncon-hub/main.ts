@@ -2,7 +2,7 @@
 
 import { ApiError, D, S, api, byId, esc, load, person, setMe, setToken, sortedPeople, write } from "./core";
 import { openForm, toast } from "./forms";
-import { TABS, view } from "./views";
+import { TABS, nominationSheet, view } from "./views";
 
 const $ = (id: string) => document.getElementById(id)!;
 const gate = $("hub-gate");
@@ -155,6 +155,13 @@ document.addEventListener("click", (e) => {
       setMe(0);
       showWho();
       break;
+    case "print-noms": {
+      const w = window.open("", "_blank");
+      if (!w) { toast("Your browser blocked the new window. Allow pop-ups for this page and try again."); break; }
+      w.document.write(nominationSheet());
+      w.document.close();
+      break;
+    }
     case "add-me":
       openForm("people", null);
       break;

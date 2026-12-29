@@ -194,8 +194,9 @@ def apply(pk: dict, via: str, actor_name: str, dry: bool) -> dict:
             elif typ == "memorial":
                 old = [x for x in st["memorial"] if x["name"].lower() == it["name"].lower()]
                 values = {k: it[k] for k in ("name", "gaggle", "dates", "status", "tribute", "notes") if k in it}
-                if "has_photo" in it:
-                    values["has_photo"] = it["has_photo"].lower() in ("yes", "true", "1")
+                for flag in ("has_photo", "photo2", "photo_small"):
+                    if flag in it:
+                        values[flag] = it[flag].lower() in ("yes", "true", "1")
                 if old:
                     d = write("memorial", "update", ref, id=old[0]["id"], base=old[0]["updated_at"], values=values)
                 else:

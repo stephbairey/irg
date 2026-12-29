@@ -351,6 +351,42 @@ const sameGaggle = (a: string, b: string) => {
   return !!n(a) && n(a) === n(b);
 };
 
+/** "62 words", with the guide beside it once a tribute runs well past it. */
+const wordCount = (text: string) => {
+  const n = text.trim().split(/\s+/).filter(Boolean).length;
+  return `${n} ${n === 1 ? "word" : "words"}${n > 60 ? "; the guide is about 50" : ""}`;
+};
+const photoNote = (m: Row) => {
+  const n = (m.has_photo ? 1 : 0) + (m.photo2 ? 1 : 0);
+  const count = n ? `${n} ${n === 1 ? "photo" : "photos"}` : "";
+  return count + (m.photo_small ? `${count ? "<br>" : ""}<span class="hub-late">Too small, asked again</span>` : "");
+};
+
+/** The keynote list as a plain page to read or print: who can be invited first, then who cannot. */
+export function nominationSheet(): string {
+  const all = [...D().nominations].sort((a, b) => a.nominee.localeCompare(b.nominee));
+  const item = (n: Row, withNotes: boolean) => `<article><h2>${esc(n.nominee)}</h2>
+    <p class="from">${n.gaggle ? `Nominated by: ${esc(n.gaggle)}` : "Nominating gaggle not yet known"}</p>
+    <p>${n.bio ? esc(n.bio).replace(/\n/g, "<br>") : "<em>No bio yet.</em>"}</p>${
+      withNotes && n.notes ? `<p class="from">${esc(n.notes).replace(/\n/g, "<br>")}</p>` : ""}</article>`;
+  const yes = all.filter((n) => n.status !== "not_eligible");
+  const no = all.filter((n) => n.status === "not_eligible");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+  <title>Keynote nominations, UnCon 2027</title><style>
+    body { font: 17px/1.5 Georgia, serif; color: #1c1326; max-width: 720px; margin: 32px auto; padding: 0 20px; }
+    h1 { font-size: 30px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 0; } h3 { font-size: 22px; margin: 36px 0 8px; border-bottom: 2px solid #1c1326; }
+    article { padding: 14px 0; border-bottom: 1px solid #bbb; break-inside: avoid; } p { margin: 6px 0 0; }
+    .from, .sub { color: #555; font-size: 15px; } button { font: inherit; padding: 8px 18px; margin: 14px 0; cursor: pointer; }
+    @media print { button { display: none; } body { margin: 0 auto; } }
+  </style></head><body>
+  <h1>Keynote nominations</h1>
+  <p class="sub">Raging Grannies UnConvention 2027. For the planning committee only. ${yes.length} ${yes.length === 1 ? "name" : "names"} to consider.</p>
+  <button type="button" onclick="window.print()">Print this list</button>
+  ${yes.map((n) => item(n, false)).join("")}
+  ${no.length ? `<h3>Not eligible</h3>${no.map((n) => item(n, true)).join("")}` : ""}
+  </body></html>`;
+}
+
 function trackers(): string {
   const d = D();
   const noms = [...d.nominations].sort((a, b) => a.nominee.localeCompare(b.nominee));
@@ -372,7 +408,8 @@ function trackers(): string {
         n.notes ? richText(n.notes, "nominations", n.id, "notes") : ""}</td>
       <td>${esc(n.gaggle)}</td><td>${esc(NOMINATION_STATUS[n.status] ?? n.status)}</td><td>${changeBtn("nominations", n.id)}</td></tr>`))
       : `<p class="hub-empty">No nominations entered yet.</p>`}
-    <div class="hub-row-actions">${addBtn("nominations", "Add a nomination")}</div>`)}
+    <div class="hub-row-actions">${addBtn("nominations", "Add a nomination")}${
+      noms.length ? `<button type="button" class="hub-btn" data-act="print-noms">Read or print the whole list</button>` : ""}</div>`)}
 
   ${acc("videos", "Show and Tell videos", vids.length, `
     <p class="hub-sub">This list fills itself in as gaggles send videos through the upload page.</p>
@@ -386,9 +423,9 @@ function trackers(): string {
   ${acc("memorial", "Memorial", mem.length, `
     <p class="hub-sub">The grannies we will remember, and what we have for each.</p>
     ${mem.length ? `<div class="hub-item-meta" style="margin-bottom:10px">${tally(mem, MEMORIAL_STATUS)}</div>` + table(["Name", "Gaggle", "Dates", "Photo", "Where it stands", ""], mem.map((m) => `<tr>
-      <td><strong>${esc(m.name)}</strong>${m.tribute ? details(`mem-${m.id}`, "Read the tribute", `<p class="hub-text">${esc(m.tribute)}</p>`) : ""}${
+      <td><strong>${esc(m.name)}</strong>${m.tribute ? details(`mem-${m.id}`, `Read the tribute (${wordCount(m.tribute)})`, `<p class="hub-text">${esc(m.tribute)}</p>`) : ""}${
         m.notes ? richText(m.notes, "memorial", m.id, "notes") : ""}</td>
-      <td>${esc(m.gaggle)}</td><td>${esc(m.dates)}</td><td>${m.has_photo ? "Yes" : ""}</td>
+      <td>${esc(m.gaggle)}</td><td>${esc(m.dates)}</td><td>${photoNote(m)}</td>
       <td>${esc(MEMORIAL_STATUS[m.status] ?? m.status)}</td><td>${changeBtn("memorial", m.id)}</td></tr>`))
       : `<p class="hub-empty">No names entered yet.</p>`}
     <div class="hub-row-actions">${addBtn("memorial", "Add a name")}</div>`)}
