@@ -7,6 +7,7 @@
 //   GET  /api/uncon/memories/list    the grannies remembered, and every memory
 //   POST /api/uncon/memories/save    add a memory, or change one
 //   GET  /api/uncon/memories/photo   one square headshot from the private bucket
+//   POST /api/uncon/memories/remove  the Web Granny's tools key only: take one down or put it back
 //
 // The list of grannies is the memorial tracker in the planning hub: an entry
 // shows here once the committee marks it complete.

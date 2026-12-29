@@ -111,6 +111,15 @@ check("the backup holds the wording an edit replaced", [v["text"] for v in ex.ge
 s, d = call("/api/uncon/hub/items", {"table": "memories", "action": "update", "actor": actor, "id": first, "base": 0, "values": {"text": "x"}}, "Key " + KEY)
 check("the planning page cannot write memories", s >= 400, f"{s} {d}")
 
+s, d = call("/api/uncon/memories/remove", {"id": first}, ME)
+check("a granny's session cannot remove a memory", s == 401, f"{s}")
+s, d = call("/api/uncon/memories/remove", {"id": first}, "Key " + KEY)
+s2, d2 = call("/api/uncon/memories/list", auth=ME)
+check("the Web Granny's key takes a memory down", s == 200 and [m["id"] for m in d2["memories"]] == [second], f"{s} {d}")
+s, d = call("/api/uncon/memories/remove", {"id": first, "restore": True}, "Key " + KEY)
+s2, d2 = call("/api/uncon/memories/list", auth=ME)
+check("and can put it back", s == 200 and len(d2["memories"]) == 2, f"{s} {d}")
+
 s, d = call(f"/api/uncon/memories/photo?id={shown['id']}", auth=ME)
 check("no photo yet answers 404", s == 404, f"{s}")
 s, d = call(f"/api/uncon/memories/photo?id={shown['id']}")
