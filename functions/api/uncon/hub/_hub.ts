@@ -88,6 +88,12 @@ const SCHEMA = [
      actor TEXT NOT NULL, action TEXT NOT NULL, tbl TEXT NOT NULL, item_id INTEGER, summary TEXT NOT NULL)`,
   // Imports carry a reference; one already applied is skipped, so re-sending is harmless.
   `CREATE TABLE IF NOT EXISTS applied (ref TEXT PRIMARY KEY, ts INTEGER NOT NULL, tbl TEXT NOT NULL, item_id INTEGER)`,
+  // The Memories page (D094): what grannies write about someone in the memorial list.
+  // Written only through /api/uncon/memories/*, behind the gaggle password.
+  `CREATE TABLE IF NOT EXISTS memories (${COMMON}, memorial_id INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL)`,
+  // Every edit keeps the wording it replaced, so nothing a granny wrote is ever lost.
+  `CREATE TABLE IF NOT EXISTS memory_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, memory_id INTEGER NOT NULL,
+     ts INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL)`,
 ];
 
 // Subcommittees as set on 10 Nov 2026. Names only; people are added in the app.
@@ -114,6 +120,8 @@ const MIGRATIONS = [
   `ALTER TABLE memorial ADD COLUMN photo_small INTEGER NOT NULL DEFAULT 0`,
   // The address gaggles write to for this subcommittee, shown on its card.
   `ALTER TABLE committees ADD COLUMN email TEXT NOT NULL DEFAULT ''`,
+  // Set once a square headshot is in the bucket for the Memories page; the value names the file.
+  `ALTER TABLE memorial ADD COLUMN headshot TEXT NOT NULL DEFAULT ''`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -219,6 +227,7 @@ export const TABLES: Record<string, Record<string, Field>> = {
     has_photo: { k: "bool" },
     photo2: { k: "bool" },
     photo_small: { k: "bool" },
+    headshot: { k: "text", max: 80 },
     status: { k: "enum", opts: ["name_only", "asked", "complete"] },
     notes: { k: "text", max: 2000, ml: true, tag: true },
   },
@@ -268,7 +277,9 @@ export const TABLES: Record<string, Record<string, Field>> = {
   },
 };
 
-export const READ_TABLES = [...Object.keys(TABLES), "videos", "mentions"];
+// "memories" is read here (for the backup and the Web Granny's notices) but is not in TABLES:
+// the planning page cannot write it.
+export const READ_TABLES = [...Object.keys(TABLES), "videos", "mentions", "memories"];
 
 const LABEL: Record<string, string> = {
   people: "person", committees: "subcommittee", tasks: "to-do", meetings: "meeting",

@@ -1,0 +1,91 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+// Memories (D094). Any granny with the gaggle password can read about the
+// grannies in the UnCon memorial and leave a memory of her own. Not linked from
+// any menu. Everything behind the password comes from /api/uncon/memories/*;
+// this file is only the shell, so no name or photo is in the page itself.
+const TURNSTILE_SITEKEY = import.meta.env.PUBLIC_TURNSTILE_SITEKEY ?? "";
+---
+
+<BaseLayout title="Memories" description="Remembering Raging Grannies we have lost." noindex>
+  <article class="max-w-[1000px] mx-auto px-4 md:px-8 pt-8 md:pt-10 pb-20" data-pagefind-ignore>
+    <header class="text-center pb-6 border-b border-muted mb-8">
+      <div class="kicker text-red mb-3">UnConvention 2027</div>
+      <h1 class="font-display text-ink leading-[.95] tracking-tight" style="font-size:clamp(34px,6vw,68px)">
+        Memories
+      </h1>
+    </header>
+
+    <div id="mem-config" data-sitekey={TURNSTILE_SITEKEY} hidden></div>
+
+    {/* Password gate */}
+    <section id="mem-gate" class="hidden max-w-[640px] mx-auto px-7 py-7 bg-paper-2 border border-muted rounded-[12px]">
+      <div class="kicker text-red mb-3">Grannies only</div>
+      <h2 class="font-display text-ink text-[28px] leading-tight mb-3">Enter the gaggle password</h2>
+      <p class="text-[16px] text-text-soft leading-relaxed mb-5">
+        Same password as the song submission form. Ask any granny in your gaggle.
+      </p>
+      <form id="mem-pw-form" class="grid gap-4" novalidate>
+        <div class="flex flex-wrap gap-3 items-center">
+          <input id="mem-pw-input" type="password" autocomplete="current-password" placeholder="Password" aria-label="Gaggle password"
+            class="flex-1 min-w-[200px] px-4 py-3 text-[17px] bg-card text-ink border-[1.5px] border-muted rounded-lg focus:outline-none focus:border-red" />
+          <button type="submit" class="btn btn-pill">Come in</button>
+        </div>
+        {TURNSTILE_SITEKEY && <div class="cf-turnstile" data-sitekey={TURNSTILE_SITEKEY} data-theme="light"></div>}
+      </form>
+      <p id="mem-pw-error" class="hidden text-red text-[15px] font-bold mt-3" role="alert"></p>
+    </section>
+
+    <section id="mem-app" class="hidden"><div id="mem-view" aria-live="polite"></div></section>
+
+    <p id="mem-loading" class="text-center text-text-soft text-[16px]">One moment…</p>
+  </article>
+
+  {TURNSTILE_SITEKEY && (
+    <script is:inline async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
+  )}
+
+  <script>
+    import "../../scripts/uncon-memories";
+  </script>
+
+  <style is:global>
+    .mem-intro { max-width: 680px; margin: 0 auto 28px; text-align: center; font-size: 18px; line-height: 1.55; color: var(--color-text-soft); }
+    .mem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px; }
+    .mem-card { display: block; text-decoration: none; color: inherit; background: var(--color-card); border: 1.5px solid var(--color-muted); border-radius: 14px; padding: 14px 14px 16px; box-shadow: var(--shadow-card); text-align: center; }
+    .mem-card:hover h2, .mem-card:focus-visible h2 { text-decoration: underline; }
+    .mem-photo { width: 100%; aspect-ratio: 1 / 1; border-radius: 10px; object-fit: cover; display: block; background: var(--color-pale-lavender); }
+    .mem-photo.blank { display: flex; align-items: center; justify-content: center; font: 400 56px/1 var(--font-display); color: var(--color-ink); }
+    .mem-card h2 { font: 400 23px/1.15 var(--font-display); color: var(--color-ink); margin: 12px 0 4px; }
+    .mem-meta { font-size: 14.5px; color: var(--color-text-soft); line-height: 1.4; margin: 0; }
+    .mem-count { font-size: 14.5px; font-weight: 700; color: var(--color-ink); margin: 8px 0 0; }
+    .mem-empty { text-align: center; color: var(--color-text-soft); font-size: 17px; }
+
+    .mem-back { display: inline-block; margin-bottom: 18px; font-weight: 700; color: var(--color-red); }
+    .mem-person { display: grid; gap: 22px; align-items: start; margin-bottom: 30px; }
+    @media (min-width: 700px) { .mem-person { grid-template-columns: 240px 1fr; } }
+    .mem-person .mem-photo { max-width: 240px; }
+    .mem-person h2 { font: 400 clamp(30px, 5vw, 44px)/1.05 var(--font-display); color: var(--color-ink); margin: 0 0 6px; }
+    .mem-tribute { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 18px; line-height: 1.6; margin: 14px 0 0; }
+
+    .mem-box { background: var(--color-paper-2); border: 1.5px solid var(--color-muted); border-radius: 14px; padding: 22px; margin-bottom: 30px; }
+    .mem-box h3, .mem-list-title { font: 400 26px/1.1 var(--font-display); color: var(--color-ink); margin: 0 0 14px; }
+    .mem-form { display: grid; gap: 16px; }
+    .mem-field { display: grid; gap: 6px; }
+    .mem-label { font: 800 12.5px/1.2 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--color-ink); }
+    .mem-form input[type="text"], .mem-form textarea { width: 100%; padding: 12px 14px; font: 400 17px/1.5 var(--font-body); color: var(--color-ink); background: var(--color-card); border: 1.5px solid var(--color-muted); border-radius: 10px; }
+    .mem-form textarea { resize: vertical; min-height: 170px; }
+    .mem-form input:focus, .mem-form textarea:focus { outline: none; border-color: var(--color-red); }
+    .mem-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .mem-error { color: var(--color-red); font-weight: 700; font-size: 16px; margin: 0; }
+    .mem-linkbtn { background: none; border: 0; padding: 4px 0; font: 700 15px/1.2 var(--font-body); color: var(--color-red); text-decoration: underline; cursor: pointer; }
+
+    .mem-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+    .mem-item { background: var(--color-card); border: 1.5px solid var(--color-muted); border-radius: 14px; padding: 20px 22px; }
+    .mem-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17.5px; line-height: 1.6; margin: 0 0 12px; }
+    .mem-by { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: 15px; color: var(--color-text-soft); margin: 0; }
+    .mem-by strong { color: var(--color-ink); font-size: 16px; }
+    .mem-thanks { background: var(--color-pale-lavender); border-radius: 10px; padding: 12px 16px; font-weight: 700; color: var(--color-ink); margin: 0 0 18px; }
+  </style>
+</BaseLayout>

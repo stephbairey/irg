@@ -12,5 +12,6 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: Hu
     exported_at: new Date().toISOString(),
     ...(await readAll(env.UNCON_DB, true)),
     log: await readLog(env.UNCON_DB, 100000),
+    memory_versions: (await env.UNCON_DB.prepare("SELECT * FROM memory_versions ORDER BY id").all()).results,
   });
 };

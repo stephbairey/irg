@@ -1,8 +1,9 @@
 """Client for the UnCon Planning Hub (the committee's planning page).
 
-Two jobs for the worker, both best-effort (a hub problem never stops a video):
-  report()  tells the hub what videos have arrived, for its Trackers tab
-  backup()  saves the hub's whole database to Drive once a day
+Three jobs for the worker, all best-effort (a hub problem never stops a video):
+  report()          tells the hub what videos have arrived, for its Trackers tab
+  backup()          saves the hub's whole database to Drive once a day
+  memory_notices()  emails the Web Granny when a memory is added or changed on /uncon/memories/
 
 Also used by the Web Granny's own tools to read and write the hub.
 
@@ -108,5 +109,45 @@ def backup(drive=None) -> str:
             body={"name": f"planning-hub-{day}.json", "parents": [folder], "appProperties": props},
             media_body=MediaInMemoryUpload(data, mimetype="application/json"), fields="id").execute())
         return f"saved planning-hub-{day}.json ({len(data) // 1024} KB)"
+    except Exception as e:  # noqa: BLE001
+        return f"failed: {e}"
+
+
+def memory_notices(seen_file: Path) -> str:
+    """Email the Web Granny about each memory added or changed on the Memories
+    page since the last look. `seen_file` remembers what has been reported, so a
+    restart does not send everything again. Never raises."""
+    if not available():
+        return "no key"
+    try:
+        import notify
+
+        st = state()
+        memories = st.get("memories", [])
+        now = {str(m["id"]): m["updated_at"] for m in memories}
+        if not seen_file.is_file():  # first run: note what is there, announce nothing
+            seen_file.write_text(json.dumps(now))
+            return f"first look, {len(now)} noted"
+        seen = json.loads(seen_file.read_text() or "{}")
+        fresh = [m for m in memories if seen.get(str(m["id"])) != m["updated_at"]]
+        if not fresh:
+            return "unchanged"
+        if not notify.ENABLED:
+            return f"{len(fresh)} waiting, email is off"
+        grannies = {g["id"]: g["name"] for g in st.get("memorial", [])}
+        sent = 0
+        for m in sorted(fresh, key=lambda m: m["updated_at"]):
+            who = grannies.get(m["memorial_id"], "a granny")
+            edited = str(m["id"]) in seen
+            subject = (f"A memory of {who} was changed by {m['name']}" if edited
+                       else f"New memory of {who} from {m['name']}")
+            text = (f"{m['name']} {'changed a memory' if edited else 'left a memory'} of {who} on the Memories page.\n\n"
+                    f"{m['text']}\n\n"
+                    f"See it, or edit it: {URL}/uncon/memories/#granny-{m['memorial_id']}\n")
+            if notify.send(notify.NOTIFY_TO, subject, text):
+                seen[str(m["id"])] = m["updated_at"]
+                sent += 1
+        seen_file.write_text(json.dumps(seen))
+        return f"{sent} of {len(fresh)} sent"
     except Exception as e:  # noqa: BLE001
         return f"failed: {e}"

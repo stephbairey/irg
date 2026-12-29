@@ -8,7 +8,7 @@ export default defineConfig({
   integrations: [
     sitemap({
       filter: (page) => !page.includes("/your-gaggle-site/") && !page.includes("/uncon/upload/") &&
-        !page.includes("/uncon/planning/"),
+        !page.includes("/uncon/planning/") && !page.includes("/uncon/memories/"),
     }),
     icon(),
   ],

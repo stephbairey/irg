@@ -334,6 +334,9 @@ def hub_step() -> None:
         sent = hub.report(status.rows())
         if sent != "unchanged":
             log(f"planning hub: videos {sent}")
+        noticed = hub.memory_notices(WORK / "memories-seen.json")
+        if noticed != "unchanged":
+            log(f"memories page: {noticed}")
         day = time.strftime("%Y-%m-%d", time.gmtime())
         if day != _hub_backup_day:
             result = hub.backup()
