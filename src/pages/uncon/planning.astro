@@ -128,6 +128,10 @@ const TURNSTILE_SITEKEY = import.meta.env.PUBLIC_TURNSTILE_SITEKEY ?? "";
     .hub-back { display: inline-block; margin: 0 0 16px; font-weight: 800; font-size: 16px; color: var(--color-ink); }
     .hub-open { display: block; text-decoration: none; color: inherit; }
     .hub-open:hover h2 { text-decoration: underline; }
+    /* Subcommittee cards: each row is one height, with the count and button along the bottom. */
+    @media (min-width: 900px) { .hub-grid.tiles { align-items: stretch; } }
+    .hub-grid.tiles .hub-open { display: flex; flex-direction: column; height: 100%; }
+    .hub-tile-foot { margin-top: auto; padding-top: 10px; }
     .hub-linklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
     .hub-linklist li { display: grid; gap: 2px; padding: 14px 0; border-top: 1px solid rgba(138,125,107,.3); }
     .hub-linklist li:first-child { border-top: 0; }

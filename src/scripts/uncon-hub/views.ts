@@ -116,7 +116,7 @@ function committeeTile(c: Row | null): string {
     ${c ? `<div class="hub-people">${members.length
       ? members.map((p) => `<span class="hub-pill">${esc(p.name)}</span>`).join("")
       : `<span class="hub-empty">${/whole committee/i.test(c.blurb) ? "Everyone" : "Nobody on it yet."}</span>`}</div>` : ""}
-    <div class="hub-item-meta" style="margin-top:10px">
+    <div class="hub-item-meta hub-tile-foot">
       <span><strong>${tasks.length}</strong> open ${tasks.length === 1 ? "to-do" : "to-dos"}</span>
       ${late ? `<span class="hub-late">${late} overdue</span>` : ""}
       ${next ? `<span>next due ${fmtDate(next.due)}</span>` : ""}
@@ -201,7 +201,7 @@ function committees(): string {
     const c = committee(Number(S.sub));
     if (c) return committeePage(c);
   }
-  return `<div class="hub-grid two">
+  return `<div class="hub-grid two tiles">
     ${sortedCommittees().map(committeeTile).join("")}
     ${committeeTile(null)}
   </div>
