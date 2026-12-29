@@ -95,7 +95,7 @@ const SEED_COMMITTEES: [string, string][] = [
   ["Workshops", "What we teach each other, and who leads it."],
   ["Speakers and Panels", "Keynote nominations and any panels."],
   ["Show and Tell", "Gaggle videos: guidelines, deadline, how we show them."],
-  ["Memorial", "Honouring the grannies we have lost."],
+  ["Memorials", "Honouring the grannies we have lost."],
   ["Outreach", "Reaching every gaggle and getting them to come."],
   ["Poster Page", "The parking lot and poster page."],
   ["Tech", "Zoom, the website, videos and training."],
@@ -112,6 +112,8 @@ const MIGRATIONS = [
   // Memorial slides can carry two photos, and a photo can be too small to show large.
   `ALTER TABLE memorial ADD COLUMN photo2 INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE memorial ADD COLUMN photo_small INTEGER NOT NULL DEFAULT 0`,
+  // The address gaggles write to for this subcommittee, shown on its card.
+  `ALTER TABLE committees ADD COLUMN email TEXT NOT NULL DEFAULT ''`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -168,6 +170,7 @@ export const TABLES: Record<string, Record<string, Field>> = {
   committees: {
     name: { k: "text", max: 80, req: true },
     blurb: { k: "text", max: 300 },
+    email: { k: "text", max: 200 },
     notes: { k: "text", max: 20000, ml: true, tag: true },
     members: { k: "ids" },
     sort: { k: "int", min: 0, max: 999 },

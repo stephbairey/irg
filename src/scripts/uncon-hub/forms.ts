@@ -178,6 +178,7 @@ export const FORMS: Record<string, Form> = {
     fields: [
       { name: "name", label: "Name", type: "text", req: true },
       { name: "blurb", label: "What it looks after", type: "text" },
+      { name: "email", label: "Email address", type: "text", hint: "The address gaggles write to for this subcommittee, if it has one." },
       { name: "members", label: "Who is on it", type: "checks", options: peopleOptions },
     ],
   },

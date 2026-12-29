@@ -112,6 +112,7 @@ function committeeTile(c: Row | null): string {
   return `<section class="hub-card${c ? "" : " tint"}"><a class="hub-open" href="#committees/${c ? c.id : "general"}">
     <h2>${esc(c ? c.name : "General")}</h2>
     <p class="hub-sub">${esc(c ? c.blurb : "To-dos for the whole committee, and ones tagged in meeting notes.")}</p>
+    ${c?.email ? `<p class="hub-item-meta" style="margin:0 0 10px"><strong>${esc(c.email)}</strong></p>` : ""}
     ${c ? `<div class="hub-people">${members.length
       ? members.map((p) => `<span class="hub-pill">${esc(p.name)}</span>`).join("")
       : `<span class="hub-empty">${/whole committee/i.test(c.blurb) ? "Everyone" : "Nobody on it yet."}</span>`}</div>` : ""}
@@ -147,6 +148,7 @@ function committeePage(c: Row | null): string {
   <section class="hub-card tint" style="margin-bottom:22px">
     <h2 style="font-size:36px">${esc(c.name)}</h2>
     ${c.blurb ? `<p class="hub-sub">${esc(c.blurb)}</p>` : ""}
+    ${c.email ? `<p class="hub-item-meta" style="margin:0 0 10px">Gaggles write to <a class="hub-a" href="mailto:${esc(c.email)}">${esc(c.email)}</a></p>` : ""}
     <div class="hub-people">${members.length
       ? members.map((p) => `<span class="hub-pill">${esc(p.name)}</span>`).join("")
       : `<span class="hub-empty">${/whole committee/i.test(c.blurb) ? "Everyone" : "Nobody on it yet."}</span>`}</div>
