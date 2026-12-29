@@ -422,7 +422,7 @@ function trackers(): string {
         <td>${esc(VIDEO_STATUS[v.status] ?? v.status)}</td><td>${esc(v.received.slice(0, 10))}</td></tr>`))
       : `<p class="hub-empty">No videos yet.</p>`}`)}
 
-  ${acc("memorial", "Memorial", mem.length, `
+  ${acc("memorial", "Memorials", mem.length, `
     <p class="hub-sub">The grannies we will remember, and what we have for each.</p>
     ${mem.length ? `<div class="hub-item-meta" style="margin-bottom:10px">${tally(mem, MEMORIAL_STATUS)}</div>` + table(["Name", "Gaggle", "Dates", "Photo", "Where it stands", ""], mem.map((m) => `<tr>
       <td><strong>${esc(m.name)}</strong>${m.tribute ? details(`mem-${m.id}`, `Read the tribute (${wordCount(m.tribute)})`, `<p class="hub-text">${esc(m.tribute)}</p>`) : ""}${
