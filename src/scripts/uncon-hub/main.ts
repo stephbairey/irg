@@ -29,7 +29,7 @@ function render() {
 
 document.addEventListener("hub:render", render);
 
-/** "#committees/3" -> the Sub-committees tab, page 3. */
+/** "#committees/3" -> the Subcommittees tab, page 3. */
 function route(scroll = true) {
   const [tab, sub = ""] = location.hash.replace(/^#/, "").split("/");
   S.tab = TABS.some(([key]) => key === tab) ? tab : "home";

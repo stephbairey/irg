@@ -33,7 +33,7 @@ export const S = {
   token: localStorage.getItem(LS_TOKEN) || "",
   me: Number(localStorage.getItem(LS_ME)) || 0,
   tab: "home",
-  sub: "", // which sub-committee page is open: an id, "general", or "" for the list
+  sub: "", // which subcommittee page is open: an id, "general", or "" for the list
   open: new Set<string>(), // which <details> are open, so a refresh keeps them
   lessonFilter: "all",
   gaggleFilter: "all",
@@ -172,7 +172,7 @@ export function sourceText(t: Row): string {
     const m = byId("meetings", t.src_id);
     return m ? `from the ${fmtDate(m.date)} meeting` : "from a meeting";
   }
-  if (t.src_table === "committees") return "from the sub-committee notes";
+  if (t.src_table === "committees") return "from the subcommittee notes";
   if (t.src_table === "decisions") return "from a decision";
   if (t.src_table === "lessons") return "from a lesson";
   if (t.src_table === "sessions") {

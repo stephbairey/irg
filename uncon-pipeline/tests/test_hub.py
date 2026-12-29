@@ -74,7 +74,7 @@ check("right password accepted", s == 200 and d.get("token"), f"{s} {d}")
 TOKEN = d.get("token", "")
 
 st = state()
-check("seven sub-committees seeded", len(st["committees"]) == 7, str(len(st.get("committees", []))))
+check("seven subcommittees seeded", len(st["committees"]) == 7, str(len(st.get("committees", []))))
 check("no people yet", st["people"] == [])
 workshops = st["committees"][0]
 
@@ -186,7 +186,7 @@ check("the links are forgotten", [x for x in state()["mentions"] if x["src_id"] 
 
 s, d = item("update", "committees", nora, id=workshops["id"], base=workshops["updated_at"],
             values={"notes": "@Jo-Hanna find three workshop leaders"})
-check("a to-do tagged in sub-committee notes is filed under it",
+check("a to-do tagged in subcommittee notes is filed under it",
       len(d["made"]) == 1 and d["made"][0]["committee_id"] == workshops["id"], str(d.get("made")))
 
 s, d = item("update", "tasks", nora, id=t["id"], base=[x for x in state()["tasks"] if x["id"] == t["id"]][0]["updated_at"],

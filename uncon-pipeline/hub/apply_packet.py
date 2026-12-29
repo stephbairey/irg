@@ -82,7 +82,7 @@ def apply(pk: dict, via: str, actor_name: str, dry: bool) -> dict:
     def committee(name):
         if not name or name == "General":
             return None
-        return one([c for c in st["committees"] if c["name"].lower() == name.lower()], f"sub-committee {name!r}")["id"]
+        return one([c for c in st["committees"] if c["name"].lower() == name.lower()], f"subcommittee {name!r}")["id"]
 
     def write(table, action, ref, **kw):
         if dry:
@@ -157,7 +157,7 @@ def apply(pk: dict, via: str, actor_name: str, dry: bool) -> dict:
             elif typ == "person":
                 d = write("people", "create", ref, values={"name": it["name"], "handle": it["handle"].lstrip("@")})
             elif typ == "committee_note":
-                c = one([c for c in st["committees"] if c["name"].lower() == it["committee"].lower()], "sub-committee")
+                c = one([c for c in st["committees"] if c["name"].lower() == it["committee"].lower()], "subcommittee")
                 d = write("committees", "update", ref, id=c["id"], base=c["updated_at"],
                           values={"notes": (c["notes"] + "\n" + it["text"]).strip()})
             elif typ == "document":

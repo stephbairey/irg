@@ -8,7 +8,7 @@ import {
 } from "./core";
 
 export const TABS: [string, string][] = [
-  ["home", "Home"], ["committees", "Sub-committees"], ["meetings", "Meetings"],
+  ["home", "Home"], ["committees", "Subcommittees"], ["meetings", "Meetings"],
   ["schedule", "Schedule"], ["trackers", "Trackers"], ["past", "Past UnCons"], ["people", "People"],
   ["links", "Links"],
 ];
@@ -96,7 +96,12 @@ function home(): string {
   </section>`;
 }
 
-// ---------------------------------------------------------------- Sub-committees
+/** A tracker list that starts closed; the page remembers which ones are open. */
+const acc = (key: string, title: string, n: number, body: string) =>
+  `<details class="hub-card hub-acc" data-key="trk-${key}"${S.open.has(`trk-${key}`) ? " open" : ""}>
+    <summary><h2>${title}</h2><span class="hub-acc-n">${n}</span></summary>${body}</details>`;
+
+// ---------------------------------------------------------------- Subcommittees
 
 function committeeTile(c: Row | null): string {
   const d = D();
@@ -119,7 +124,7 @@ function committeeTile(c: Row | null): string {
   </a></section>`;
 }
 
-/** One sub-committee's own page: everything that belongs to it, in one place. */
+/** One subcommittee's own page: everything that belongs to it, in one place. */
 function committeePage(c: Row | null): string {
   const d = D();
   const mine = (r: Row) => (c ? r.committee_id === c.id : !committee(r.committee_id));
@@ -129,7 +134,7 @@ function committeePage(c: Row | null): string {
   const decided = c ? [...d.decisions].filter(mine).sort((a, b) => (b.date || "").localeCompare(a.date || "")) : [];
   const asks = c ? d.questions.filter((q) => mine(q) && q.status !== "settled") : [];
   const sess = c ? [...d.sessions].filter(mine).sort((a, b) => a.day.localeCompare(b.day) || a.start.localeCompare(b.start)) : [];
-  const back = `<a class="hub-back" href="#committees">&larr; All sub-committees</a>`;
+  const back = `<a class="hub-back" href="#committees">&larr; All subcommittees</a>`;
   if (!c) {
     return `${back}<section class="hub-card tint">
       <h2>General</h2>
@@ -158,12 +163,12 @@ function committeePage(c: Row | null): string {
         <h2>Still to settle</h2>
         ${asks.length ? `<ul class="hub-list">${asks.map((q) => `<li class="hub-item">${richText(q.text, "questions", q.id, "text")}
           <div class="hub-item-meta"><span>${q.kind === "parking" ? "Parking lot" : "Open question"}</span>${changeBtn("questions", q.id)}</div></li>`).join("")}</ul>`
-          : `<p class="hub-empty">Nothing hanging for this group.</p>`}
+          : `<p class="hub-empty">Nothing hanging for this subcommittee.</p>`}
         <div class="hub-row-actions">${addBtn("questions", "Add a question", { kind: "open", committee_id: c.id }, false)}</div>
       </section>
       <section class="hub-card">
         <h2>What we've decided</h2>
-        ${decided.length ? `<ul class="hub-list">${decided.map(decisionItem).join("")}</ul>` : `<p class="hub-empty">No decisions for this group yet.</p>`}
+        ${decided.length ? `<ul class="hub-list">${decided.map(decisionItem).join("")}</ul>` : `<p class="hub-empty">No decisions for this subcommittee yet.</p>`}
         <div class="hub-row-actions">${addBtn("decisions", "Record a decision", { committee_id: c.id }, false)}</div>
       </section>
     </div>
@@ -198,7 +203,7 @@ function committees(): string {
     ${sortedCommittees().map(committeeTile).join("")}
     ${committeeTile(null)}
   </div>
-  <div class="hub-row-actions">${addBtn("committees", "Add a sub-committee", { sort: D().committees.length }, false)}</div>`;
+  <div class="hub-row-actions">${addBtn("committees", "Add a subcommittee", { sort: D().committees.length }, false)}</div>`;
 }
 
 // ---------------------------------------------------------------- Meetings
@@ -360,30 +365,25 @@ function trackers(): string {
     `<button type="button" class="hub-tab" data-act="gfilter" data-filter="${key}"${f === key ? ' aria-current="page"' : ""}>${label} (${n})</button>`;
 
   return `<div class="hub-grid">
-  <section class="hub-card">
-    <h2>Keynote nominations</h2>
+  ${acc("nominations", "Keynote nominations", noms.length, `
     <p class="hub-sub">Nominations close December 31, 2026. We rank them together in January.</p>
     ${noms.length ? `<div class="hub-item-meta" style="margin-bottom:10px">${tally(noms, NOMINATION_STATUS)}</div>` + table(["Nominee", "From", "Where it stands", ""], noms.map((n) => `<tr>
       <td><strong>${esc(n.nominee)}</strong>${n.bio ? details(`nom-${n.id}`, "Read the bio", `<p class="hub-text">${esc(n.bio)}</p>`) : ""}${
         n.notes ? richText(n.notes, "nominations", n.id, "notes") : ""}</td>
       <td>${esc(n.gaggle)}</td><td>${esc(NOMINATION_STATUS[n.status] ?? n.status)}</td><td>${changeBtn("nominations", n.id)}</td></tr>`))
       : `<p class="hub-empty">No nominations entered yet.</p>`}
-    <div class="hub-row-actions">${addBtn("nominations", "Add a nomination")}</div>
-  </section>
+    <div class="hub-row-actions">${addBtn("nominations", "Add a nomination")}</div>`)}
 
-  <section class="hub-card">
-    <h2>Show and Tell videos</h2>
+  ${acc("videos", "Show and Tell videos", vids.length, `
     <p class="hub-sub">This list fills itself in as gaggles send videos through the upload page.</p>
     ${vids.length ? `<div class="hub-item-meta" style="margin-bottom:10px"><span><strong>${vids.length}</strong> ${vids.length === 1 ? "video" : "videos"} from <strong>${
         new Set(vids.map((v) => v.gaggle.toLowerCase())).size}</strong> ${new Set(vids.map((v) => v.gaggle.toLowerCase())).size === 1 ? "gaggle" : "gaggles"}</span></div>` +
       table(["Gaggle", "Title", "Kind", "Length", "Where it stands", "Arrived"], vids.map((v) => `<tr>
         <td><strong>${esc(v.gaggle)}</strong></td><td>${esc(v.title)}</td><td>${esc(VIDEO_KIND[v.kind] ?? v.kind)}</td><td>${esc(v.duration)}</td>
         <td>${esc(VIDEO_STATUS[v.status] ?? v.status)}</td><td>${esc(v.received.slice(0, 10))}</td></tr>`))
-      : `<p class="hub-empty">No videos yet.</p>`}
-  </section>
+      : `<p class="hub-empty">No videos yet.</p>`}`)}
 
-  <section class="hub-card">
-    <h2>Memorial</h2>
+  ${acc("memorial", "Memorial", mem.length, `
     <p class="hub-sub">The grannies we will remember, and what we have for each.</p>
     ${mem.length ? `<div class="hub-item-meta" style="margin-bottom:10px">${tally(mem, MEMORIAL_STATUS)}</div>` + table(["Name", "Gaggle", "Dates", "Photo", "Where it stands", ""], mem.map((m) => `<tr>
       <td><strong>${esc(m.name)}</strong>${m.tribute ? details(`mem-${m.id}`, "Read the tribute", `<p class="hub-text">${esc(m.tribute)}</p>`) : ""}${
@@ -391,22 +391,18 @@ function trackers(): string {
       <td>${esc(m.gaggle)}</td><td>${esc(m.dates)}</td><td>${m.has_photo ? "Yes" : ""}</td>
       <td>${esc(MEMORIAL_STATUS[m.status] ?? m.status)}</td><td>${changeBtn("memorial", m.id)}</td></tr>`))
       : `<p class="hub-empty">No names entered yet.</p>`}
-    <div class="hub-row-actions">${addBtn("memorial", "Add a name")}</div>
-  </section>
+    <div class="hub-row-actions">${addBtn("memorial", "Add a name")}</div>`)}
 
-  <section class="hub-card">
-    <h2>Grannies who offered to help</h2>
+  ${acc("volunteers", "Grannies who offered to help", vols.length, `
     <p class="hub-sub">Potential volunteers, and where each conversation stands.</p>
     ${vols.length ? `<div class="hub-item-meta" style="margin-bottom:10px">${tally(vols, VOLUNTEER_STATUS)}</div>` + table(["Name", "Gaggle", "Offered to", "Where it stands", ""], vols.map((v) => `<tr>
       <td><strong>${esc(v.name)}</strong>${v.email ? `<br><a class="hub-a" href="mailto:${esc(v.email)}">${esc(v.email)}</a>` : ""}</td>
       <td>${esc(v.gaggle)}</td><td><p class="hub-text">${esc(v.offered)}</p>${v.notes ? richText(v.notes, "volunteers", v.id, "notes") : ""}</td>
       <td>${esc(VOLUNTEER_STATUS[v.status] ?? v.status)}</td><td>${changeBtn("volunteers", v.id)}</td></tr>`))
       : `<p class="hub-empty">No volunteers listed yet.</p>`}
-    <div class="hub-row-actions">${addBtn("volunteers", "Add a volunteer")}</div>
-  </section>
+    <div class="hub-row-actions">${addBtn("volunteers", "Add a volunteer")}</div>`)}
 
-  <section class="hub-card">
-    <h2>Gaggles</h2>
+  ${acc("gaggles", "Gaggles", all.length, `
     <p class="hub-sub">Who we've reached and who's coming.</p>
     <div class="hub-filter">${filter("all", "All", all.length)}${Object.entries(GAGGLE_STATUS).map(([k, label]) => {
       const n = all.filter((g) => g.status === k).length;
@@ -416,8 +412,7 @@ function trackers(): string {
       <td><strong>${esc(g.name)}</strong></td><td>${esc(GAGGLE_STATUS[g.status] ?? g.status)}</td><td>${esc(g.note)}</td>
       <td>${hasVideo(g) ? "Sent" : ""}</td><td>${changeBtn("gaggles", g.id)}</td></tr>`))
       : `<p class="hub-empty">No gaggles listed.</p>`}
-    <div class="hub-row-actions">${addBtn("gaggles", "Add a gaggle", {}, false)}</div>
-  </section>
+    <div class="hub-row-actions">${addBtn("gaggles", "Add a gaggle", {}, false)}</div>`)}
   </div>`;
 }
 
@@ -478,7 +473,7 @@ function people(): string {
     <h2>Who's at the table</h2>
     <p class="hub-sub">The tag name is what you type after @ in any notes to give someone a to-do. For example: <strong>@${
       esc(person(S.me)?.handle ?? "Nora")} bring cookies</strong>.</p>
-    <div style="overflow-x:auto"><table class="hub-table"><thead><tr><th>Name</th><th>Tag</th><th>Sub-committees</th><th>Open to-dos</th><th></th></tr></thead><tbody>${
+    <div style="overflow-x:auto"><table class="hub-table"><thead><tr><th>Name</th><th>Tag</th><th>Subcommittees</th><th>Open to-dos</th><th></th></tr></thead><tbody>${
       sortedPeople().map((p) => `<tr>
         <td><strong>${esc(p.name)}</strong>${p.id === S.me ? " (you)" : ""}</td>
         <td>@${esc(p.handle)}</td>

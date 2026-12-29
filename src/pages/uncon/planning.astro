@@ -107,6 +107,10 @@ const TURNSTILE_SITEKEY = import.meta.env.PUBLIC_TURNSTILE_SITEKEY ?? "";
     .hub-chip.unknown { background: transparent; color: var(--color-red); text-decoration: underline wavy; cursor: help; padding: 0; border-radius: 0; }
 
     .hub-details > summary { cursor: pointer; font-weight: 700; color: var(--color-ink); padding: 8px 0; }
+    .hub-acc > summary { cursor: pointer; }
+    .hub-acc > summary h2 { display: inline; margin: 0; }
+    .hub-acc-n { margin-left: 10px; font-size: 16px; font-weight: 700; color: var(--color-text-soft); }
+    .hub-acc[open] > summary { margin-bottom: 12px; }
     .hub-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
     .hub-item { border-top: 1px solid rgba(138,125,107,.3); padding-top: 12px; }
     .hub-item:first-child { border-top: 0; padding-top: 0; }

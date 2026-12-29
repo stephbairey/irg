@@ -77,7 +77,7 @@ export const FORMS: Record<string, Form> = {
     fields: [
       { name: "text", label: "The question or idea", type: "area", rows: 3, req: true, tag: true, hint: TAG_HINT },
       { name: "kind", label: "What is it", type: "select", options: () => [["open", "A question we still have to settle"], ["parking", "A good idea for the parking lot"]] },
-      { name: "committee_id", label: "Sub-committee", type: "select", options: committeeOptions, blank: "Whole committee" },
+      { name: "committee_id", label: "Subcommittee", type: "select", options: committeeOptions, blank: "Whole committee" },
       { name: "status", label: "Where it stands", type: "select", options: () => [["open", "Still open"], ["settled", "Settled, or taken up"]] },
       { name: "answer", label: "What we settled on", type: "area", rows: 2, hint: "Fill this in when it's settled." },
     ],
@@ -97,7 +97,7 @@ export const FORMS: Record<string, Form> = {
       { name: "host", label: "Who leads it", type: "text", hint: "A granny, a gaggle or a guest." },
       { name: "room", label: "Zoom room", type: "text", list: () => ["Main room", "Breakout 1", "Breakout 2", "Breakout 3"] },
       { name: "status", label: "How firm", type: "select", options: () => Object.entries(SESSION_STATUS) },
-      { name: "committee_id", label: "Sub-committee", type: "select", options: committeeOptions, blank: "Whole committee" },
+      { name: "committee_id", label: "Subcommittee", type: "select", options: committeeOptions, blank: "Whole committee" },
       { name: "notes", label: "Notes", type: "area", rows: 4, tag: true, hint: TAG_HINT },
     ],
   },
@@ -107,7 +107,7 @@ export const FORMS: Record<string, Form> = {
       { name: "title", label: "What needs doing", type: "text", req: true },
       { name: "owner_id", label: "Who", type: "select", options: peopleOptions, blank: "Nobody yet" },
       { name: "due", label: "Due", type: "date", hint: "Leave empty if there's no date." },
-      { name: "committee_id", label: "Sub-committee", type: "select", options: committeeOptions, blank: "General (whole committee)" },
+      { name: "committee_id", label: "Subcommittee", type: "select", options: committeeOptions, blank: "General (whole committee)" },
       { name: "notes", label: "Notes", type: "area", rows: 3 },
     ],
   },
@@ -133,7 +133,7 @@ export const FORMS: Record<string, Form> = {
     fields: [
       { name: "text", label: "What we decided", type: "area", rows: 4, req: true, tag: true, hint: TAG_HINT },
       { name: "date", label: "When", type: "date" },
-      { name: "committee_id", label: "Sub-committee", type: "select", options: committeeOptions, blank: "Whole committee" },
+      { name: "committee_id", label: "Subcommittee", type: "select", options: committeeOptions, blank: "Whole committee" },
       {
         name: "meeting_id", label: "At which meeting", type: "select", blank: "Not at a meeting",
         options: () => [...D().meetings].sort((a, b) => b.date.localeCompare(a.date)).map((m) => [m.id, fmtDate(m.date)]),
@@ -170,7 +170,7 @@ export const FORMS: Record<string, Form> = {
     ],
   },
   committees: {
-    table: "committees", noun: "sub-committee", canRemove: true,
+    table: "committees", noun: "subcommittee", canRemove: true,
     fields: [
       { name: "name", label: "Name", type: "text", req: true },
       { name: "blurb", label: "What it looks after", type: "text" },
@@ -291,7 +291,7 @@ export function openForm(key: string, item: Row | null, preset: Row = {}) {
     });
   }
 
-  // Preset values with no box of their own (a new sub-committee's place in the order).
+  // Preset values with no box of their own (a new subcommittee's place in the order).
   const extras = Object.fromEntries(Object.entries(preset).filter(([k]) => !def.fields.some((f) => f.name === k)));
   const before = JSON.stringify(readForm(form, def.fields));
   const dirty = () => JSON.stringify(readForm(form, def.fields)) !== before;

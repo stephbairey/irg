@@ -90,7 +90,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS applied (ref TEXT PRIMARY KEY, ts INTEGER NOT NULL, tbl TEXT NOT NULL, item_id INTEGER)`,
 ];
 
-// Sub-committees as set on 10 Nov 2026. Names only; people are added in the app.
+// Subcommittees as set on 10 Nov 2026. Names only; people are added in the app.
 const SEED_COMMITTEES: [string, string][] = [
   ["Workshops", "What we teach each other, and who leads it."],
   ["Speakers and Panels", "Keynote nominations and any panels."],
@@ -251,7 +251,7 @@ export const TABLES: Record<string, Record<string, Field>> = {
 export const READ_TABLES = [...Object.keys(TABLES), "videos", "mentions"];
 
 const LABEL: Record<string, string> = {
-  people: "person", committees: "sub-committee", tasks: "to-do", meetings: "meeting",
+  people: "person", committees: "subcommittee", tasks: "to-do", meetings: "meeting",
   decisions: "decision", lessons: "lesson", documents: "document",
   nominations: "nomination", memorial: "memorial entry", gaggles: "gaggle", sessions: "session", questions: "question",
   volunteers: "volunteer", links: "link",
