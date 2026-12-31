@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Generate a US-Letter PDF songsheet for every song in the WP CPT.
-// Output: public/songsheets/<slug>.pdf
+// Generate a US-Letter PDF songsheet for every song in the WP CPT, plus an
+// editable large-type Word songsheet (D095).
+// Output: public/songsheets/<slug>.pdf and public/songsheets/<slug>.docx
 //
 // Run standalone:  node scripts/generate-songsheets.mjs
 // Runs as part of the build (prebuild hook in package.json).
@@ -10,6 +11,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { deflateRawSync } from "node:zlib";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
@@ -391,6 +393,234 @@ function buildMetaLines(song, fonts, size, maxWidth) {
   return lines;
 }
 
+// --- Word songsheet (D095) ---------------------------------------------------
+// A plain, editable .docx for gaggles that keep their song sheets in Word and
+// need bigger type than the PDF: title, three header lines (Lyrics, Gaggle,
+// Tune), then the lyrics at 18pt with bold, italics and underlines kept and
+// one Word paragraph per sung line. No backgrounds, no tables, no styles to
+// fight with. Written by hand (a .docx is a zip of XML) so the build needs no
+// extra dependency; the fixed timestamp keeps the files byte-identical between
+// builds.
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function zip(files) {
+  const DOS_TIME = 0;
+  const DOS_DATE = ((2026 - 1980) << 9) | (1 << 5) | 1; // 2026-01-01
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const { name, data } of files) {
+    const nameBuf = Buffer.from(name, "utf8");
+    const raw = Buffer.from(data, "utf8");
+    const comp = deflateRawSync(raw, { level: 9 });
+    const crc = crc32(raw);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6); // UTF-8 names
+    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt16LE(DOS_TIME, 10);
+    local.writeUInt16LE(DOS_DATE, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(comp.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    locals.push(local, nameBuf, comp);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0x0800, 8);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt16LE(DOS_TIME, 12);
+    central.writeUInt16LE(DOS_DATE, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(comp.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    centrals.push(central, nameBuf);
+    offset += 30 + nameBuf.length + comp.length;
+  }
+  const centralBuf = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(centralBuf.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, centralBuf, end]);
+}
+
+function xmlEscape(s) {
+  return s
+    // Characters XML 1.0 does not allow would make Word refuse the file.
+    .replace(/[^\x09\x0A\x0D\x20-퟿-�\u{10000}-\u{10FFFF}]/gu, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+const DOCX_FONT = "Arial";
+// Sizes are in half-points, as Word stores them.
+const DOCX_TITLE = 44; // 22pt
+const DOCX_HEADER = 22; // 11pt
+const DOCX_LYRICS = 36; // 18pt
+const DOCX_NOTICE = 18; // 9pt
+
+function docxRun(text, { size, bold, italic, underline, color } = {}) {
+  if (!text) return "";
+  const props =
+    (bold ? "<w:b/>" : "") +
+    (italic ? "<w:i/>" : "") +
+    (underline ? '<w:u w:val="single"/>' : "") +
+    (color ? `<w:color w:val="${color}"/>` : "") +
+    (size ? `<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>` : "");
+  return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}<w:t xml:space="preserve">${xmlEscape(text)}</w:t></w:r>`;
+}
+
+function docxPara(runs, { after = 0, size } = {}) {
+  // The paragraph mark carries the size too, so an empty line between verses
+  // is as tall as a sung line.
+  const mark = size ? `<w:rPr><w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr>` : "";
+  return `<w:p><w:pPr><w:spacing w:before="0" w:after="${after}"/>${mark}</w:pPr>${runs}</w:p>`;
+}
+
+function generateDocx(song) {
+  const title = decodeEntities(song.title);
+  const sw = decodeEntities(song.songwriters.nodes[0]?.name || "");
+  const gg = decodeEntities(song.gaggles.nodes[0]?.name || "");
+  const tune = decodeEntities(song.tunes.nodes[0]?.name || "");
+
+  const body = [];
+  body.push(docxPara(docxRun(title, { size: DOCX_TITLE, bold: true }), { after: 120, size: DOCX_TITLE }));
+  const header = [["Lyrics", sw], ["Gaggle", gg], ["Tune", tune]].filter(([, v]) => v);
+  header.forEach(([label, value], i) => {
+    body.push(
+      docxPara(
+        docxRun(`${label}: `, { size: DOCX_HEADER, bold: true }) + docxRun(value, { size: DOCX_HEADER }),
+        { after: i === header.length - 1 ? 240 : 0, size: DOCX_HEADER },
+      ),
+    );
+  });
+  if (!header.length) body.push(docxPara("", { size: DOCX_HEADER }));
+
+  // One paragraph per sung line. Each line is trimmed, so the stray spaces
+  // the editor leaves after a line break don't indent it; any run of empty
+  // lines becomes a single blank line between verses.
+  // Most songs are a paragraph per verse with line breaks inside. About one
+  // in ten is a paragraph per line with no line breaks at all (an empty
+  // paragraph, if any, marks the verse). For those, a paragraph is one line.
+  let html = song.songDetails.lyrics;
+  if (!/<br\b/i.test(html)) html = html.replace(/<\/p\s*>/gi, "").replace(/<p\b[^>]*>/gi, "<br>");
+  const lines = [[]];
+  for (const t of htmlToTokens(html)) {
+    if (t.kind === "br") lines.push([]);
+    else lines[lines.length - 1].push({ ...t });
+  }
+  let lastBlank = true; // swallow blank lines before the first verse
+  const lyricParas = [];
+  for (const segs of lines) {
+    while (segs.length && !segs[0].text.trim()) segs.shift();
+    while (segs.length && !segs[segs.length - 1].text.trim()) segs.pop();
+    if (!segs.length) {
+      if (!lastBlank) lyricParas.push(docxPara("", { size: DOCX_LYRICS }));
+      lastBlank = true;
+      continue;
+    }
+    segs[0].text = segs[0].text.replace(/^\s+/, "");
+    segs[segs.length - 1].text = segs[segs.length - 1].text.replace(/\s+$/, "");
+    lyricParas.push(
+      docxPara(
+        segs.map((t) => docxRun(t.text, { size: DOCX_LYRICS, bold: t.bold, italic: t.italic, underline: t.underline })).join(""),
+        { size: DOCX_LYRICS },
+      ),
+    );
+    lastBlank = false;
+  }
+  if (lastBlank && lyricParas.length) lyricParas.pop();
+  body.push(...lyricParas);
+
+  // Copyright line (D087) and usage notice (D086) travel with the sheet.
+  body.push(docxPara("", { size: DOCX_LYRICS }));
+  body.push(docxPara(docxRun(copyrightLine(song), { size: DOCX_NOTICE }), { size: DOCX_NOTICE }));
+  body.push(
+    docxPara(
+      docxRun(
+        "Free to sing and share with credit to the songwriter and the Raging Grannies. " +
+          `Not for sale. raginggrannies.org/songs/${song.slug}/`,
+        { size: DOCX_NOTICE, italic: true },
+      ),
+      { size: DOCX_NOTICE },
+    ),
+  );
+
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const documentXml =
+    `${head}<w:document ${W}><w:body>${body.join("")}` +
+    '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/>' +
+    '<w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/>' +
+    "</w:sectPr></w:body></w:document>";
+  const stylesXml =
+    `${head}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr>` +
+    `<w:rFonts w:ascii="${DOCX_FONT}" w:hAnsi="${DOCX_FONT}" w:cs="${DOCX_FONT}" w:eastAsia="${DOCX_FONT}"/>` +
+    `<w:sz w:val="${DOCX_LYRICS}"/><w:szCs w:val="${DOCX_LYRICS}"/><w:lang w:val="en-US"/>` +
+    '</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault>' +
+    '</w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>';
+  const coreXml =
+    `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ` +
+    'xmlns:dc="http://purl.org/dc/elements/1.1/">' +
+    `<dc:title>${xmlEscape(title)}</dc:title><dc:creator>${xmlEscape(sw || gg || "Raging Grannies")}</dc:creator>` +
+    "</cp:coreProperties>";
+
+  return zip([
+    {
+      name: "[Content_Types].xml",
+      data:
+        `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+        '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+        '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+        "</Types>",
+    },
+    {
+      name: "_rels/.rels",
+      data:
+        `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
+        "</Relationships>",
+    },
+    { name: "word/document.xml", data: documentXml },
+    {
+      name: "word/_rels/document.xml.rels",
+      data:
+        `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        "</Relationships>",
+    },
+    { name: "word/styles.xml", data: stylesXml },
+    { name: "docProps/core.xml", data: coreXml },
+  ]);
+}
+
 async function generatePdf(song, fonts) {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
@@ -515,6 +745,7 @@ async function generatePdf(song, fonts) {
     try {
       const bytes = await generatePdf(song, fontBytes);
       writeFileSync(resolve(OUT_DIR, `${song.slug}.pdf`), bytes);
+      writeFileSync(resolve(OUT_DIR, `${song.slug}.docx`), generateDocx(song));
       generated++;
     } catch (e) {
       failed++;
